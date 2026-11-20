@@ -9848,7 +9848,60 @@ window.addEventListener('unhandledrejection', (e) => {
     renderGrid();
   };
 
-  /* Загрузка каталога — та же, что и раньше, плюс список категорий */
+  /* Загрузка каталога + список категорий.
+     Каталог с прошлого открытия хранится на телефоне: при входе он показывается сразу,
+     а свежая версия подгружается в фоне и подменяет его, только если что-то изменилось. */
+  const CATALOG_STORE_KEY = 'dl_catalog_cache_v1';
+  let catalogRawSig = '';
+
+  function applyCatalogData(data) {
+    catalogCache = (data.products || []).filter(p => !p.is_bundle && p.product_type !== 'bundle');
+    const rawCats = (Array.isArray(data.categories) ? data.categories : [])
+      .map(c => ({ ...c, id: String(c.id), parent_id: c.parent_id ? String(c.parent_id) : '' }));
+    const catIds = new Set(rawCats.map(c => c.id));
+    rawCats.forEach(c => { if (c.parent_id && !catIds.has(c.parent_id)) c.parent_id = ''; });
+    const own = {};
+    catalogCache.forEach(p => { const k = String(p.category_id || ''); own[k] = (own[k] || 0) + 1; });
+    catalogCatRank = {};
+    let rk = 0;
+    rawCats.filter(c => !c.parent_id).forEach(t => {
+      catalogCatRank[t.id] = rk++;
+      rawCats.filter(k => k.parent_id === t.id).forEach(k => { catalogCatRank[k.id] = rk++; });
+    });
+    catalogCategories = rawCats
+      .map(c => ({ ...c, count: (own[c.id] || 0) + rawCats.filter(k => k.parent_id === c.id).reduce((a, k) => a + (own[k.id] || 0), 0) }))
+      .filter(c => c.count > 0);
+    catalogLoadedOnce = true;
+  }
+
+  const CATALOG_STORE_URL = '/__dl_catalog_cache_v1';
+  async function readStoredCatalog() {
+    let raw = null;
+    try {
+      if (window.caches) { const r = await (await caches.open('dl-catalog')).match(CATALOG_STORE_URL); if (r) raw = await r.text(); }
+    } catch (_) {}
+    if (!raw) { try { raw = localStorage.getItem(CATALOG_STORE_KEY); } catch (_) {} }
+    if (!raw) return null;
+    try {
+      const st = JSON.parse(raw);
+      if (!st || String(st.uid) !== String(userId) || !st.data || !Array.isArray(st.data.products)) return null;
+      if (Date.now() - (st.at || 0) > 7 * 24 * 3600 * 1000) return null;   // старше недели — не показываем
+      return st;
+    } catch (_) { return null; }
+  }
+  async function storeCatalog(raw) {
+    const text = '{"uid":' + JSON.stringify(String(userId)) + ',"at":' + Date.now() + ',"data":' + raw + '}';
+    try {
+      if (window.caches) {
+        await (await caches.open('dl-catalog')).put(CATALOG_STORE_URL, new Response(text, { headers: { 'Content-Type': 'application/json' } }));
+        try { localStorage.removeItem(CATALOG_STORE_KEY); } catch (_) {}
+        return;
+      }
+    } catch (_) {}
+    try { localStorage.setItem(CATALOG_STORE_KEY, text); }
+    catch (_) { try { localStorage.removeItem(CATALOG_STORE_KEY); } catch (__) {} }   // не влезло — просто без кэша
+  }
+
   window.loadCatalog = async function (isManual) {
     if (catalogLoadInflight) return;
     const list = document.getElementById('catalog-list');
@@ -9862,35 +9915,35 @@ window.addEventListener('unhandledrejection', (e) => {
       if (!document.querySelector('#catalog-list .catalog-grid, #catalog-list .empty-state')) renderCatalog();
       return;
     }
+    // Первый вход — сразу показываем каталог, сохранённый на телефоне
+    if (!catalogLoadedOnce) {
+      catalogLoadInflight = true;
+      const st = await readStoredCatalog();
+      catalogLoadInflight = false;
+      if (st && !catalogLoadedOnce) {
+        try { applyCatalogData(st.data); catalogRawSig = JSON.stringify(st.data); renderCatalog(); } catch (_) { catalogLoadedOnce = false; }
+      }
+    }
     if (isManual && typeof catalogDetailCache !== 'undefined') catalogDetailCache.clear();
     catalogLoadInflight = true;
     if (isManual) { btn?.classList.add('spinning'); btn?.setAttribute('disabled', ''); }
     if (!catalogLoadedOnce) list.innerHTML = skeletonOrdersHTML(2);
     try {
-      const data = await apiFetch('/api/catalog', {}, { timeoutMs: 10000, retries: 1 });
+      const data = await apiFetch('/api/catalog', {}, { timeoutMs: 25000, retries: 1 });
       if (!data?.ok) throw new Error('catalog');
-      catalogCache = (data.products || []).filter(p => !p.is_bundle && p.product_type !== 'bundle');
-      const rawCats = (Array.isArray(data.categories) ? data.categories : [])
-        .map(c => ({ ...c, id: String(c.id), parent_id: c.parent_id ? String(c.parent_id) : '' }));
-      const catIds = new Set(rawCats.map(c => c.id));
-      rawCats.forEach(c => { if (c.parent_id && !catIds.has(c.parent_id)) c.parent_id = ''; });
-      const own = {};
-      catalogCache.forEach(p => { const k = String(p.category_id || ''); own[k] = (own[k] || 0) + 1; });
-      catalogCatRank = {};
-      let rk = 0;
-      rawCats.filter(c => !c.parent_id).forEach(t => {
-        catalogCatRank[t.id] = rk++;
-        rawCats.filter(k => k.parent_id === t.id).forEach(k => { catalogCatRank[k.id] = rk++; });
-      });
-      catalogCategories = rawCats
-        .map(c => ({ ...c, count: (own[c.id] || 0) + rawCats.filter(k => k.parent_id === c.id).reduce((a, k) => a + (own[k.id] || 0), 0) }))
-        .filter(c => c.count > 0);
-      catalogLoadedOnce = true;
-      renderCatalog();
+      const raw = JSON.stringify(data);
+      if (raw !== catalogRawSig) {              // изменилось (или первый раз) — перерисовываем
+        catalogRawSig = raw;
+        applyCatalogData(data);
+        renderCatalog();
+        storeCatalog(raw).catch(() => {});
+      } else if (isManual) {
+        renderCatalog();
+      }
     } catch (e) {
       if (!catalogLoadedOnce) {
         list.innerHTML = `<div class="empty-state"><h3>Не удалось загрузить каталог</h3><p>Проверьте соединение и попробуйте ещё раз.</p><button class="btn btn-primary" onclick="loadCatalog(true)">Повторить</button></div>`;
-      } else showToast('Не удалось обновить каталог');
+      } else if (isManual) showToast('Не удалось обновить каталог');
     } finally {
       btn?.classList.remove('spinning'); btn?.removeAttribute('disabled');
       catalogLoadInflight = false;
