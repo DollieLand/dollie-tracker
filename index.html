@@ -2,6 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
+<link rel="preconnect" href="https://dollieland.pythonanywhere.com" crossorigin>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
 <title>DollieLand — Мои заказы</title>
@@ -3089,24 +3090,36 @@ async function apiFetch(path, params, opts) {
   throw lastError;
 }
 
-async function apiPatch(path, body) {
+async function apiPatch(path, body, timeoutMs = 15000) {
   const headers = { 'Content-Type': 'application/json' };
   Object.assign(headers, DL_PWA.authHeaders());
-  const res = await fetch(API_BASE + path, { method: 'PATCH', headers, body: JSON.stringify(body || {}) });
-  let data = {};
-  try { data = await res.json(); } catch (_) {}
-  data.__status = res.status;
-  return data;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(API_BASE + path, { method: 'PATCH', headers, body: JSON.stringify(body || {}), signal: controller.signal });
+    let data = {};
+    try { data = await res.json(); } catch (_) {}
+    data.__status = res.status;
+    return data;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
-async function apiPost(path, body) {
+async function apiPost(path, body, timeoutMs = 15000) {
   const headers = { 'Content-Type': 'application/json' };
   Object.assign(headers, DL_PWA.authHeaders());
-  const res = await fetch(API_BASE + path, { method: 'POST', headers, body: JSON.stringify(body || {}) });
-  let data = {};
-  try { data = await res.json(); } catch (_) {}
-  data.__status = res.status;
-  return data;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(API_BASE + path, { method: 'POST', headers, body: JSON.stringify(body || {}), signal: controller.signal });
+    let data = {};
+    try { data = await res.json(); } catch (_) {}
+    data.__status = res.status;
+    return data;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function recordMiniAppOpen() {
@@ -3215,6 +3228,7 @@ async function acceptConsent() {
     if (res?.ok) {
       hapticNotification('success');
       consentAccepted = true;
+      try { localStorage.setItem('dl_consent_ok_' + userId, '1'); } catch (_) {}
       hideConsentGate();
       continueBootstrapAfterConsent();
     } else {
@@ -7430,11 +7444,16 @@ async function bootstrap() {
     try { applySeasonalIcons(); } catch (e) { console.error('DollieLand: applySeasonalIcons —', e); }
     try { updateOrdersSortLabel(); } catch (e) { console.error('DollieLand: updateOrdersSortLabel —', e); }
 
-    const minDelay = new Promise(resolve => setTimeout(resolve, 900));
+    const CONSENT_LS = 'dl_consent_ok_' + userId;
+    let consentCached = false;
+    try { consentCached = localStorage.getItem(CONSENT_LS) === '1'; } catch (_) {}
+    if (consentCached) consentAccepted = true;
+
+    const minDelay = Promise.resolve();
 
     let consentPromise;
     try {
-      consentPromise = Promise.resolve(checkConsent());
+      consentPromise = consentCached ? Promise.resolve(true) : Promise.resolve(checkConsent());
     } catch (e) {
       console.error('DollieLand: checkConsent —', e);
       consentPromise = Promise.resolve(true);
