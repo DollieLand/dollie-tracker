@@ -10703,5 +10703,235 @@ window.addEventListener('unhandledrejection', (e) => {
 })();
 </script>
 <!-- ===== конец блока «Новинки» ===== -->
+
+
+<!-- ===== DollieLand: обновлённая тема ===== -->
+<style id="dollieland-restyle">
+/* ===== DollieLand · restyle: бумага, чернила, один акцент =====
+   Вставьте ПОСЛЕДНИМ блоком <style> перед </body> (после всех остальных блоков).
+   Разметку и скрипты не трогает. Halloween-тема не затрагивается. */
+
+/* ---------- Токены ---------- */
+html:not([data-seasonal-theme="halloween"]) {
+  --bg: #F5F1EC !important;
+  --surface: #FBF9F6 !important;
+  --surface-soft: #EEE8E1 !important;
+  --pink-soft: #EFE3E0 !important;
+  --pink: #E3BCC5 !important;
+  --pink-accent: #B5294E !important;
+  --text: #1B1816 !important;
+  --text-secondary: #7A7068 !important;
+  --border: #DDD5CC !important;
+}
+html[data-theme="dark"]:not([data-seasonal-theme="halloween"]) {
+  --bg: #141211 !important;
+  --surface: #1C1918 !important;
+  --surface-soft: #26221F !important;
+  --pink-soft: #2E2224 !important;
+  --pink: #5A3440 !important;
+  --pink-accent: #E0607F !important;
+  --text: #F0EBE5 !important;
+  --text-secondary: #9A9088 !important;
+  --border: #34302C !important;
+}
+:root {
+  --r-xl: 10px; --r-lg: 8px; --r-md: 6px;
+  --shadow-soft: none; --shadow-card: none; --shadow-nav: none;
+  --nav-h: 60px;
+}
+
+/* ---------- Типографика: один шрифт, без курсива ---------- */
+body { letter-spacing: -0.005em; }
+.brand, .preloader-logo, .consent-card h2, .fortune-title h1, .fortune-result h3,
+.fortune-offer h3, .sr-h1, .sr-title, .sr-results-head b, .profile-hero-avatar,
+.profile-hero-name, .attached-result h3, .hs-sheet h3, .hs-sheet-art {
+  font-family: 'Manrope', -apple-system, system-ui, sans-serif;
+  font-style: normal; font-weight: 800; letter-spacing: -0.03em;
+}
+.brand, .preloader-logo {
+  font-size: 13px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--text);
+}
+.preloader-logo { font-size: 15px; }
+.greeting h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.035em; line-height: 1.1; }
+.greeting p { font-size: 13px; margin-bottom: 22px; }
+.screen-header h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.035em; }
+.fortune-title h1 { font-size: 26px; }
+.sr-h1 { font-size: 26px; line-height: 1.12; }
+.sr-title { font-size: 24px; }
+.dollie-section-title, .sr-block-title, .profile-reviews-title, .profile-orders-title {
+  font-size: 11px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--text-secondary);
+}
+.sr-block-title .icon { color: var(--text-secondary); }
+.sr-kicker, .banner-eyebrow, .dollie-card-top .dollie-label, .dollie-hero-eyebrow, .sr-result-kicker {
+  letter-spacing: 0.14em;
+}
+
+/* ---------- Единая плоская поверхность: линия вместо тени ---------- */
+.order-card, .dollie-card, .orders-summary-card, .profile-card, .stat-box, .reviews-stat-card,
+.reviews-photos-block, .review-card, .review-cta, .my-review-item, .help-item, .privacy-card,
+.attach-card, .sr-card, .sr-result, .sr-row, .sr-choice, .sr-how-step, .skeleton-card,
+.review-skeleton, .fortune-prize, .referral-stat-box, .howitworks-card, .privacy-preview,
+.theme-option-row, .catalog-req-product, .req-total, .req-dollies, .consent-card, .consent-link {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: none;
+  border-radius: var(--r-lg);
+}
+.dollie-card, .dollie-hero, .fortune-stage, .banner-card, .seasonal-banner,
+.profile-order-card, .profile-reviews-title, .profile-review-list .review-card, .profile-stats {
+  background: var(--surface);
+  box-shadow: none;
+}
+.dollie-card::before, .dollie-card::after, .dollie-hero::before, .dollie-hero::after,
+.fortune-stage::before, .fortune-stage::after { display: none; }
+.order-card:active, .dollie-card:active { transform: none; background: var(--surface-soft); }
+
+/* ---------- Иконки без цветных плашек ---------- */
+.orders-summary-icon, .reward-icon, .tx-icon, .attach-card-icon, .sr-choice-icon, .sr-next-icon,
+.order-thumb, .review-cta .review-cta-icon, .sr-closed-icon, .notification-premium-icon,
+.sr-notify-box, .review-sort-option .sort-icon, .consent-icon, .review-prompt-icon {
+  background: transparent !important; border-radius: 0;
+  width: 28px; height: 28px; color: var(--text);
+}
+.reward-icon-done { color: var(--text-secondary); }
+.tx-icon.pos, .tx-icon.neg { background: transparent; }
+.fortune-entry .orders-summary-icon { width: 36px; height: 36px; }
+.menu-item .icon, .help-item-head .icon, .reward-icon .icon, .tx-icon .icon { color: var(--text); }
+.menu-item .icon.chev, .help-item-head .icon.chev { color: var(--text-secondary); }
+
+/* ---------- Кнопки ---------- */
+.btn, .pill-btn { border-radius: var(--r-md); box-shadow: none; }
+.btn { font-weight: 700; letter-spacing: 0; min-height: 46px; }
+.btn-primary { background: var(--pink-accent); color: #fff; box-shadow: none; }
+.btn-secondary { background: transparent; border: 1px solid var(--text); color: var(--text); }
+.btn-tertiary { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.btn-wait { background: transparent; border: 1px solid var(--pink-accent); }
+.pill-btn { background: transparent; border: 1px solid var(--border); padding: 8px 12px; }
+.icon-btn { border-radius: var(--r-md); box-shadow: none; background: transparent; border: 1px solid var(--border); }
+.icon-btn .dot { border-color: var(--bg); }
+
+/* Фильтры и чипсы — единственное место, где остаются «таблетки» */
+.cat-chip, .dollie-filter-pill, .sr-opt { box-shadow: none; background: transparent; border-radius: 999px; }
+.cat-chip { color: var(--text); font-weight: 600; }
+.cat-chip.active, .dollie-filter-pill.active {
+  background: var(--text); border-color: var(--text); color: var(--bg);
+}
+.cat-chip.active .n { color: var(--bg); opacity: .7; }
+.sr-opt.selected { background: var(--text); border-color: var(--text); color: var(--bg); }
+
+/* ---------- Нижняя навигация ---------- */
+.bottom-nav {
+  background: var(--bg); border-radius: 0; border-top: 1px solid var(--border);
+  box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+html[data-theme="dark"] .bottom-nav { background: var(--bg); }
+.nav-item { font-size: 10px; font-weight: 700; letter-spacing: 0.04em; position: relative; }
+.nav-item.active { color: var(--text); }
+.nav-item.active::before {
+  content: ''; position: absolute; top: -1px; left: 28%; right: 28%; height: 2px; background: var(--pink-accent);
+}
+
+/* ---------- Профиль и списки: плоские строки ---------- */
+.menu-list { background: transparent; border-radius: 0; box-shadow: none; border-top: 1px solid var(--border); }
+.menu-item { border-bottom: 1px solid var(--border); padding: 16px 2px; font-weight: 600; }
+.menu-item .badge { background: transparent; border: 1px solid var(--border); border-radius: 4px; }
+.profile-card { border: none; border-bottom: 1px solid var(--border); border-radius: 0; background: transparent; padding-left: 0; padding-right: 0; }
+.avatar, .profile-hero-avatar { border-radius: 50%; }
+.stat-box .num, .referral-stat-box .num { color: var(--text); font-size: 24px; letter-spacing: -0.03em; }
+
+/* ---------- Dollie Club ---------- */
+.dollie-balance-num { font-size: 40px; letter-spacing: -0.04em; }
+.dollie-hero { border: 1px solid var(--border); border-radius: var(--r-xl); text-align: left; padding: 22px 20px; }
+.dollie-hero-num { font-size: 60px; letter-spacing: -0.05em; }
+.dollie-hero-footer { justify-content: flex-start; }
+.dollie-hero-unit { letter-spacing: 0.18em; }
+.tx-amount.pos, .reward-amount, .dollie-card-top .icon { color: var(--pink-accent); }
+.reward-row, .tx-row { padding: 14px 2px; }
+
+/* ---------- Заказы ---------- */
+.order-card { padding: 16px; }
+.order-title { font-weight: 800; letter-spacing: -0.01em; }
+.order-id { font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+.order-status-line { color: var(--text); font-weight: 700; }
+.order-status-line .icon { color: var(--pink-accent); }
+.progress-bar-track { height: 3px; border-radius: 0; }
+.progress-bar-fill { border-radius: 0; }
+.timeline-step.current .timeline-dot { box-shadow: none; outline: 2px solid var(--pink-accent); outline-offset: 2px; }
+.timeline-dot { border-radius: 50%; }
+
+/* ---------- Каталог: фото главные, подписи тихие ---------- */
+.catalog-grid { gap: 22px 10px; margin: 0 -6px; }
+.catalog-card { background: transparent; border: none; border-radius: 0; box-shadow: none; overflow: visible; }
+.cat-gallery.card, .cat-gallery.detail { border-radius: var(--r-md); }
+.catalog-card-body { padding: 10px 2px 0; }
+.catalog-card-title { font-size: 13px; font-weight: 700; letter-spacing: -0.01em; }
+.catalog-price { color: var(--text); font-size: 15px; font-weight: 800; }
+.catalog-price.sale, .catalog-detail-price.sale { color: var(--pink-accent); }
+.catalog-detail-price { color: var(--text); font-size: 26px; letter-spacing: -0.03em; }
+.cat-sale-badge { background: var(--pink-accent); border-radius: 3px; box-shadow: none; }
+.catalog-detail-save { background: transparent; color: var(--pink-accent); padding: 0; }
+.cat-oos-badge, .cat-new-badge, .cat-counter, .sr-gallery-count { border-radius: 3px; }
+.catalog-actions .btn { min-height: 38px; font-size: 12px; }
+.catalog-weight-note, .catalog-oos-note, .info-row { border-radius: var(--r-md); }
+.catalog-search-entry { border-radius: var(--r-lg); box-shadow: none; }
+.dl-catalog-search { border-radius: var(--r-md); box-shadow: none; }
+.cat-gallery .cat-dot.active, .sr-dot.active { border-radius: 2px; }
+
+/* ---------- Баннеры ---------- */
+.banner-card { border: 1px solid var(--border); border-radius: var(--r-xl); }
+.banner-title { font-size: 17px; letter-spacing: -0.02em; }
+.banner-image-wrap { background: var(--surface-soft); }
+.seasonal-banner { border-radius: var(--r-xl); }
+
+/* ---------- Отзывы ---------- */
+.reviews-average { letter-spacing: -0.05em; }
+.reviews-photo-cell, .review-photo-thumb, .my-review-photos img { border-radius: 4px; }
+.review-avatar { border-radius: 50%; }
+.rating-track, .rating-fill { border-radius: 0; }
+.review-star-btn.active { background: transparent; }
+
+/* ---------- Формы ---------- */
+.sr-input, .sr-select, .sr-textarea, .attach-input, .review-textarea, #track-input {
+  border-radius: var(--r-md); background: var(--surface);
+}
+.sr-input:focus, .sr-select:focus, .sr-textarea:focus, .attach-input:focus,
+.review-textarea:focus, #track-input:focus { box-shadow: none; border-color: var(--text); }
+.sr-upload { border-radius: var(--r-lg); background: transparent; border-color: var(--text-secondary); }
+.sr-fact, .sr-quote, .sr-msg, .sr-price, .sr-next { border-radius: var(--r-md); }
+.sr-next.accent { background: var(--surface-soft); border-color: var(--pink-accent); }
+.sr-chip { border-radius: 3px; letter-spacing: .02em; }
+.sr-chip.action { background: var(--pink-accent); }
+.sr-preview, .sr-row-thumb, .sr-gallery { border-radius: var(--r-md); }
+.toggle-switch.on { background: var(--text); }
+.req-dollies.on { background: var(--surface-soft); }
+.req-dollies-check, .sr-check { border-radius: 4px; }
+
+/* ---------- Шторки и окна ---------- */
+.bottom-sheet { border-radius: 14px 14px 0 0; box-shadow: none; border-top: 1px solid var(--border); }
+.sheet-handle { background: var(--border); }
+.sheet-content h2, .sheet-header h2 { font-size: 20px; font-weight: 800; letter-spacing: -0.03em; }
+.sheet-close-btn { border-radius: var(--r-md); background: transparent; border: 1px solid var(--border); }
+.sr-modal-card, .review-prompt-card { border-radius: 14px; box-shadow: none; }
+.sheet-overlay, .review-prompt-overlay { background: rgba(20,16,14,.45); }
+.toast { border-radius: var(--r-md); box-shadow: none; }
+
+/* ---------- Фортуна: тише, колесо остаётся героем ---------- */
+.fortune-stage { border: 1px solid var(--border); border-radius: var(--r-xl); background: var(--surface); }
+.fortune-prize { border-radius: var(--r-md); }
+.fortune-prize.rare { background: var(--surface-soft); }
+.fortune-today-prize, .fortune-attempt-info, .fortune-result-note { border-radius: var(--r-md); background: var(--surface-soft); }
+.fortune-spin-btn { letter-spacing: .02em; }
+
+/* ---------- Прелоадер ---------- */
+.preloader-hearts { display: none; }
+.preloader-text { letter-spacing: .12em; text-transform: uppercase; font-size: 11px; }
+
+/* ---------- Мелочи ---------- */
+.empty-state h3 { font-size: 17px; letter-spacing: -0.02em; }
+.empty-illustration { opacity: .55; }
+.attach-card.highlight { animation: none; outline: 2px solid var(--pink-accent); }
+.tab-screen.active > * { animation-duration: .18s; }
+</style>
 </body>
 </html>
