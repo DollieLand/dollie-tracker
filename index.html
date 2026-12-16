@@ -11197,5 +11197,122 @@ window.addEventListener('unhandledrejection', (e) => {
 </script>
 <!-- ===== конец блока «отзывы без мерцания» ===== -->
 
+<!-- ===== DollieLand: исправление отзывов и нативный свайп фото ===== -->
+<style id="dl-reviews-fix-css">
+  /* 1. Вкладка отзывов остаётся в разметке (без display:none): фото не декодируются заново */
+  #tab-reviews:not(.active){
+    display:block!important; position:absolute; top:0; left:0; right:0;
+    height:0; padding:0; overflow:hidden; visibility:hidden; pointer-events:none;
+  }
+  #tab-reviews.active > * { animation:none; }
+
+  /* 2. Лента фото в отзыве: обычная нативная прокрутка с инерцией, без "залипания" */
+  .review-photos, .reviews-photos-grid, .my-review-photos{
+    scroll-snap-type:none!important;
+    touch-action:pan-x pan-y!important;
+    overscroll-behavior-x:contain;
+    -webkit-overflow-scrolling:touch;
+    gap:8px;
+  }
+  .review-photo-thumb, .reviews-photo-cell{ scroll-snap-align:none; }
+
+  /* 3. Полноэкранный просмотр: нативный scroll-snap вместо ручного перетаскивания */
+  .photo-lightbox-track{
+    position:absolute; inset:0; display:flex; align-items:center;
+    overflow-x:auto; overflow-y:hidden;
+    scroll-snap-type:x mandatory; -webkit-overflow-scrolling:touch;
+    overscroll-behavior:contain; touch-action:pan-x;
+    scrollbar-width:none;
+    transform:none!important; transition:none!important; will-change:scroll-position;
+  }
+  .photo-lightbox-track::-webkit-scrollbar{ display:none; }
+  .photo-lightbox-slide{ flex:0 0 100%; height:100%; scroll-snap-align:center; scroll-snap-stop:always; }
+</style>
+<script id="dl-reviews-fix-js">
+(function () {
+  /* --- 1. Без мерцания: фото грузятся сразу и декодируются синхронно --- */
+  ['reviewPhotoGridHTML', 'renderAllPhotosGallery'].forEach(name => {
+    const orig = window[name];
+    if (typeof orig !== 'function') return;
+    window[name] = function () {
+      return orig.apply(this, arguments)
+        .replace(/ loading="lazy"/g, ' loading="eager"')
+        .replace(/ decoding="async"/g, ' decoding="sync"');
+    };
+  });
+
+  /* --- 2. «Показать ещё»: защита от двойного нажатия и от дублей --- */
+  let moreInflight = false;
+  window.loadMoreReviews = async function () {
+    if (moreInflight || reviewsLoadInflight) return;
+    moreInflight = true;
+    const btn = document.querySelector('#reviews-content button[onclick="loadMoreReviews()"]');
+    if (btn) { btn.disabled = true; btn.textContent = 'Загружаем…'; }
+    try {
+      const offset = reviewListCache.length;
+      const data = await apiFetch('/api/reviews', { sort: reviewSort, limit: 30, offset }, { timeoutMs: 10000, retries: 1 });
+      if (!data?.ok) throw new Error('reviews');
+      const seen = new Set(reviewListCache.map(r => String(r.id)));
+      const fresh = (data.reviews || []).map(normalizeReview).filter(r => !seen.has(String(r.id)));
+      reviewListCache = reviewListCache.concat(fresh);
+      lastReviewsHasMore = !!data.has_more;
+      // fingerprint не сбрасываем — иначе при следующем заходе список откатится к первым 30
+      renderReviewsPage({ stats: data.stats || lastReviewsStats, has_more: data.has_more });
+    } catch (_) {
+      showToast('Не удалось загрузить ещё отзывы');
+      if (btn) { btn.disabled = false; btn.textContent = 'Показать ещё'; }
+    } finally {
+      moreInflight = false;
+    }
+  };
+
+  /* --- 3. Плавный просмотр фото: нативный scroll-snap --- */
+  const oldVp = document.getElementById('photo-lightbox-viewport');
+  if (!oldVp) return;
+  const vp = oldVp.cloneNode(true);          // клон убирает все прежние обработчики свайпа
+  oldVp.replaceWith(vp);
+  const track = () => document.getElementById('photo-lightbox-track');
+
+  function preload(i) {
+    [i - 1, i + 1, i + 2].forEach(k => {
+      const p = lightboxState.photos[k];
+      if (p) { const im = new Image(); im.decoding = 'async'; im.src = p.url; }
+    });
+  }
+
+  // при открытии / перерисовке просто ставим scrollLeft на нужное фото
+  const origRender = window.renderLightbox;
+  window.renderLightbox = function () {
+    origRender.apply(this, arguments);
+    const t = track(); if (!t) return;
+    t.style.scrollSnapType = 'none';
+    t.scrollLeft = lightboxState.index * t.clientWidth;
+    requestAnimationFrame(() => { t.style.scrollSnapType = ''; });
+    preload(lightboxState.index);
+  };
+
+  // счётчик и подпись обновляем по ходу прокрутки (не чаще кадра)
+  let raf = 0;
+  const initialTrack = track();
+  if (initialTrack) initialTrack.addEventListener('scroll', () => {
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      const t = track(); if (!t || !lightboxState.photos.length) return;
+      const i = Math.max(0, Math.min(lightboxState.photos.length - 1, Math.round(t.scrollLeft / Math.max(1, t.clientWidth))));
+      if (i === lightboxState.index) return;
+      lightboxState.index = i;
+      const c = document.getElementById('photo-lightbox-counter');
+      if (c) c.textContent = `${i + 1}/${lightboxState.photos.length}`;
+      updateLightboxBottom();
+      hapticSelection();
+      preload(i);
+    });
+  }, { passive: true });
+})();
+</script>
+<!-- ===== конец блока исправления отзывов ===== -->
+
+
 </body>
 </html>
