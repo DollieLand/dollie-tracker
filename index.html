@@ -11314,5 +11314,112 @@ window.addEventListener('unhandledrejection', (e) => {
 <!-- ===== конец блока исправления отзывов ===== -->
 
 
+<!-- ===== DollieLand: фиксация лент фотографий отзывов ===== -->
+<style id="dl-reviews-fix2-css">
+  /* Ленты фото: фиксированные ячейки + жёсткая привязка, лента не уезжает вбок/вверх */
+  .review-photos, .reviews-photos-grid, .my-review-photos{
+    scroll-snap-type:x mandatory!important;
+    scroll-padding-left:0;
+    overflow-x:auto!important; overflow-y:hidden!important;
+    overscroll-behavior-x:contain;
+    -webkit-overflow-scrolling:touch;
+    touch-action:pan-x pan-y!important;
+    contain:layout paint;
+  }
+  .review-photo-thumb, .reviews-photo-cell{
+    flex:0 0 auto!important;
+    scroll-snap-align:start!important;
+    scroll-snap-stop:always;
+    contain:strict;
+  }
+  .reviews-photo-cell{ width:88px!important; height:88px!important; }
+  .review-photo-thumb{ width:96px!important; height:96px!important; }
+  .review-photo-thumb img, .reviews-photo-cell img{
+    position:absolute; inset:0; width:100%; height:100%;
+    object-fit:cover; display:block; transform:none; backface-visibility:visible;
+  }
+
+  /* Просмотр на весь экран: всегда ровно по центру одного фото */
+  .photo-lightbox-track{ scroll-snap-type:x mandatory!important; }
+  .photo-lightbox-slide{ scroll-snap-align:center!important; scroll-snap-stop:always!important; }
+</style>
+<script id="dl-reviews-fix2-js">
+(function () {
+  const box = document.getElementById('reviews-content');
+
+  /* --- 1. Запоминаем позицию каждой ленты и возвращаем её после перерисовки --- */
+  const keyOf = el => {
+    if (el.classList.contains('reviews-photos-grid')) return 'all';
+    const card = el.closest('[data-review-id]');
+    return card ? 'r' + card.dataset.reviewId : null;
+  };
+  const saved = new Map();
+
+  document.addEventListener('scroll', e => {
+    const el = e.target;
+    if (!el || !el.classList || !box || !box.contains(el)) return;
+    if (!el.matches('.review-photos, .reviews-photos-grid')) return;
+    const k = keyOf(el);
+    if (k) saved.set(k, el.scrollLeft);
+  }, true);
+
+  function restore(root) {
+    root.querySelectorAll('.review-photos, .reviews-photos-grid').forEach(el => {
+      const k = keyOf(el);
+      const x = k && saved.get(k);
+      if (x && Math.abs(el.scrollLeft - x) > 1) {
+        el.style.scrollSnapType = 'none';
+        el.scrollLeft = x;
+        requestAnimationFrame(() => { el.style.scrollSnapType = ''; });
+      }
+    });
+  }
+  if (box) {
+    new MutationObserver(() => restore(box)).observe(box, { childList: true, subtree: true });
+    // и при возврате на вкладку
+    document.addEventListener('click', e => {
+      if (e.target.closest && e.target.closest('[data-tab="reviews"]')) setTimeout(() => restore(box), 0);
+    }, true);
+  }
+
+  /* --- 2. Доводка: если лента или просмотр остановились между фото — выравниваем --- */
+  function settle(el, itemSel) {
+    let t = 0;
+    el.addEventListener('scroll', () => {
+      clearTimeout(t);
+      t = setTimeout(() => {
+        const items = el.querySelectorAll(itemSel);
+        if (!items.length) return;
+        const left = el.getBoundingClientRect().left;
+        let best = null, bd = Infinity;
+        items.forEach(it => {
+          const d = it.getBoundingClientRect().left - left;
+          if (Math.abs(d) < Math.abs(bd)) { bd = d; best = it; }
+        });
+        if (best && Math.abs(bd) > 2) el.scrollBy({ left: bd, behavior: 'smooth' });
+      }, 140);
+    }, { passive: true });
+  }
+
+  // полноэкранный просмотр
+  const track = document.getElementById('photo-lightbox-track');
+  if (track) settle(track, '.photo-lightbox-slide');
+
+  // ленты в отзывах (подключаем к новым по мере появления)
+  const bound = new WeakSet();
+  function bindStrips(root) {
+    root.querySelectorAll('.review-photos, .reviews-photos-grid, .my-review-photos').forEach(el => {
+      if (bound.has(el)) return;
+      bound.add(el);
+      settle(el, '.review-photo-thumb, .reviews-photo-cell, img');
+    });
+  }
+  new MutationObserver(() => bindStrips(document)).observe(document.body, { childList: true, subtree: true });
+  bindStrips(document);
+})();
+</script>
+<!-- ===== конец блока фиксации лент фотографий ===== -->
+
+
 </body>
 </html>
