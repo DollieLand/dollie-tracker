@@ -10703,5 +10703,166 @@ window.addEventListener('unhandledrejection', (e) => {
 })();
 </script>
 <!-- ===== конец блока «Новинки» ===== -->
+<!-- ===== DollieLand: галерея без мерцания, свайп фото в карточках ===== -->
+<style id="dl-gallery-v2-css">
+  .cat-slide { position: relative; background: var(--pink-soft); }
+  .cat-slide img {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block;
+    opacity: 0; transition: opacity .22s ease; -webkit-user-drag: none; user-select: none;
+  }
+  .cat-slide img.ld { opacity: 1; }
+  .cat-gallery.card .cat-counter { display: none; }
+  .cat-gallery.card .cat-dots { bottom: 6px; }
+  .cat-gallery.card .cat-dot { width: 5px; height: 5px; }
+  .cat-gallery.card .cat-dot.active { width: 11px; border-radius: 3px; }
+  .cat-gallery-track { overscroll-behavior-x: contain; }
+</style>
+<script id="dl-gallery-v2-js">
+(function () {
+  const fnOf = u => {
+    const s = String(u || '').split('?')[0].split('#')[0];
+    try { return decodeURIComponent(s.substring(s.lastIndexOf('/') + 1)); } catch (_) { return s.substring(s.lastIndexOf('/') + 1); }
+  };
+  const isChart = f => /^size_chart_/.test(f);
+  const thumb = f => `${API_BASE}/api/catalog_thumb/${encodeURIComponent(f)}`;
+  const big   = f => `${API_BASE}/img/800/catalog/${encodeURIComponent(f)}`;
+  const orig  = f => `${API_BASE}/static/catalog/${encodeURIComponent(f)}`;
+
+  /* Список файлов товара независимо от того, какими адресами он пришёл */
+  function files(p, mode) {
+    const seen = new Set(), out = [];
+    catalogImages(p).forEach(u => { const f = fnOf(u); if (f && !seen.has(f)) { seen.add(f); out.push(f); } });
+    if (mode === 'card') { const c = out.filter(f => !isChart(f)); return c.length ? c : out; }
+    return out;
+  }
+
+  function slideHTML(f, i, mode, pid) {
+    const click = mode === 'card' ? `openCatalogProduct('${pid}')` : `openCatalogLightbox('${pid}', ${i})`;
+    const fe = escapeAttr(f);
+    let imgs;
+    if (mode === 'card') {
+      imgs = i === 0
+        ? `<img src="${escapeAttr(thumb(f))}" data-fn="${fe}" alt="" loading="lazy" decoding="async" draggable="false">`
+        : `<img data-src="${escapeAttr(thumb(f))}" data-fn="${fe}" alt="" decoding="async" draggable="false">`;
+    } else {
+      imgs = (i === 0
+        ? `<img class="lo" src="${escapeAttr(thumb(f))}" data-fn="${fe}" alt="" decoding="async" draggable="false">`
+        : `<img class="lo" data-src="${escapeAttr(thumb(f))}" data-fn="${fe}" alt="" decoding="async" draggable="false">`)
+        + `<img class="hi" data-src="${escapeAttr(big(f))}" data-fn="${fe}" alt="" decoding="async" draggable="false">`;
+    }
+    return `<button type="button" class="cat-slide" onclick="${click}" aria-label="Фото ${i + 1}">${imgs}</button>`;
+  }
+  function chromeHTML(n, mode, idx) {
+    if (n < 2) return '';
+    const dots = `<div class="cat-dots">${Array.from({ length: n }, (_, i) => `<span class="cat-dot ${i === (idx || 0) ? 'active' : ''}"></span>`).join('')}</div>`;
+    return mode === 'card' ? dots : `<div class="cat-counter">${(idx || 0) + 1}/${n}</div>` + dots;
+  }
+
+  window.catalogGalleryHTML = function (p, mode) {
+    const fns = files(p, mode);
+    if (!fns.length) {
+      return `<div class="cat-gallery ${mode}"><div class="cat-gallery-empty"><svg class="icon"><use href="#icon-shop"/></svg></div></div>`;
+    }
+    const pid = escapeAttr(String(p.id));
+    return `<div class="cat-gallery ${mode}" data-count="${fns.length}">
+      <div class="cat-gallery-track">${fns.map((f, i) => slideHTML(f, i, mode, pid)).join('')}</div>
+      ${chromeHTML(fns.length, mode, 0)}
+    </div>`;
+  };
+
+  /* ---------- Ленивая подгрузка слайдов ---------- */
+  const loadImg = im => { if (im && im.dataset.src) { im.src = im.dataset.src; delete im.dataset.src; } };
+  const loadSlide = (track, i) => { const s = track.children[i]; if (s) s.querySelectorAll('img[data-src]').forEach(loadImg); };
+  const markDone = im => { if (im.complete && im.naturalWidth) im.classList.add('ld'); };
+
+  const io = 'IntersectionObserver' in window
+    ? new IntersectionObserver(entries => entries.forEach(e => {
+        if (!e.isIntersecting) return;
+        io.unobserve(e.target);
+        const t = e.target.querySelector('.cat-gallery-track');
+        if (t) loadSlide(t, 1);
+      }), { rootMargin: '400px' })
+    : null;
+
+  function initGallery(g) {
+    if (g.__dlInit) return;
+    const t = g.querySelector('.cat-gallery-track');
+    if (!t) return;
+    g.__dlInit = true;
+    g.querySelectorAll('img[src]').forEach(markDone);
+    if (g.classList.contains('detail')) { loadSlide(t, 0); loadSlide(t, 1); }
+    else if (io) io.observe(g);
+    else loadSlide(t, 1);
+  }
+  function scan(node) {
+    if (!node || node.nodeType !== 1) return;
+    if (node.classList && node.classList.contains('cat-gallery')) initGallery(node);
+    if (node.querySelectorAll) node.querySelectorAll('.cat-gallery').forEach(initGallery);
+  }
+  new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(scan))).observe(document.body, { childList: true, subtree: true });
+  scan(document.body);
+
+  /* Листает пользователь — подгружаем следующие фото заранее */
+  document.addEventListener('scroll', e => {
+    const t = e.target;
+    if (!t || !t.classList || !t.classList.contains('cat-gallery-track')) return;
+    const i = Math.round(t.scrollLeft / Math.max(1, t.clientWidth));
+    loadSlide(t, i); loadSlide(t, i + 1); loadSlide(t, i + 2);
+  }, true);
+  const touch = e => {
+    const t = e.target.closest && e.target.closest('.cat-gallery-track');
+    if (t) { loadSlide(t, 1); loadSlide(t, 2); }
+  };
+  document.addEventListener('touchstart', touch, { passive: true, capture: true });
+  document.addEventListener('pointerdown', touch, { passive: true, capture: true });
+
+  /* Плавное проявление и запасной вариант при ошибке */
+  document.addEventListener('load', e => {
+    const im = e.target;
+    if (im && im.tagName === 'IMG' && im.closest && im.closest('.cat-slide')) im.classList.add('ld');
+  }, true);
+  document.addEventListener('error', e => {
+    const im = e.target;
+    if (!im || im.tagName !== 'IMG' || !im.closest || !im.closest('.cat-slide')) return;
+    if (im.classList.contains('hi')) { im.remove(); return; }       // останется превью
+    const f = im.dataset.fn;
+    if (f && !im.dataset.fb) { im.dataset.fb = '1'; im.src = orig(f); }
+  }, true);
+
+  /* ---------- «Подробнее»: свежие данные не пересоздают галерею ---------- */
+  window.catalogDetailSig = function (p) {
+    const c = { ...p };
+    ['images', 'image_url', 'image_count', 'thumbnail', 'thumbnail_url', 'photos'].forEach(k => delete c[k]);
+    return JSON.stringify(c);
+  };
+  window.upgradeCatalogGallery = function (content, product) {
+    const g = content.querySelector('.cat-gallery.detail');
+    const t = g && g.querySelector('.cat-gallery-track');
+    if (!g || !t) return false;
+    const fns = files(product, 'detail');
+    const have = t.children.length;
+    if (fns.length > have) {                      // дописываем только недостающие слайды
+      const pid = escapeAttr(String(product.id));
+      fns.slice(have).forEach((f, k) => t.insertAdjacentHTML('beforeend', slideHTML(f, have + k, 'detail', pid)));
+      g.dataset.count = fns.length;
+      g.querySelector('.cat-counter')?.remove();
+      g.querySelector('.cat-dots')?.remove();
+      const idx = Math.max(0, Math.round(t.scrollLeft / Math.max(1, t.clientWidth)));
+      g.insertAdjacentHTML('beforeend', chromeHTML(fns.length, 'detail', idx));
+      loadSlide(t, idx); loadSlide(t, idx + 1);
+    }
+    return true;
+  };
+
+  /* Полноэкранный просмотр — оригиналы фото */
+  window.catalogLightboxPhotos = function () {
+    const p = catalogCache.find(x => String(x.id) === String(catalogLightboxProductId));
+    return p ? files(p, 'detail').map(f => ({ url: orig(f), review: null })) : [];
+  };
+
+  if (typeof catalogLoadedOnce !== 'undefined' && catalogLoadedOnce) renderCatalog();
+})();
+</script>
+<!-- ===== конец блока галереи ===== -->
 </body>
 </html>
