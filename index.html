@@ -11481,21 +11481,18 @@ window.addEventListener('unhandledrejection', (e) => {
     };
 
     async function land(targetMod) {
-      if (reduced) {
-        angle += 720 + norm(targetMod - angle);
-        if (el) { el.style.transition = 'transform .3s ease'; el.style.transform = `rotate(${angle}deg)`; }
-        await fortuneSleep(350);
-        return;
-      }
       let n = 0;
       while (v < MAX_V * 0.98 && n++ < 40) await fortuneSleep(30);   // дожидаемся полного разгона
       const base = Math.max(900, Math.max(v, 0.2) * 3800 / 3);
       const D = base + norm(targetMod - (angle + base));              // ровно до нужного сектора
-      landing = { from: angle, D, T: Math.min(3 * D / Math.max(v, 0.2), 6000), t0: performance.now() };
+      // При включённом «уменьшении движения» сохраняем видимую, но короткую анимацию.
+      const T = reduced ? 1200 : Math.min(3 * D / Math.max(v, 0.2), 6000);
+      landing = { from: angle, D, T, t0: performance.now() };
       await finished;
     }
 
-    if (!reduced) raf = requestAnimationFrame(frame);
+    // Запускаем RAF и при prefers-reduced-motion: иначе колесо могло сразу показать приз.
+    raf = requestAnimationFrame(frame);
 
     /* ---- запрос: результат определяет только сервер ---- */
     let res;
