@@ -10952,5 +10952,250 @@ window.addEventListener('unhandledrejection', (e) => {
 </script>
 <!-- ===== конец блока «без мерцания» ===== -->
 
+<!-- ===== DollieLand: мгновенный показ Dollies (кэш + ранний запрос) ===== -->
+<script id="dl-loyalty-instant-js">
+(function () {
+  if (!userId) return;
+  const KEY = 'dl_loyalty_v1_' + userId;
+
+  /* 1. Сразу показываем сохранённые данные */
+  try {
+    const st = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (st && typeof st.balance === 'number') {
+      loyaltyBalance = st.balance;
+      loyaltyRewards = st.rewards || loyaltyRewards;
+      firstOrderCompleted = !!st.first;
+      updateLoyaltyBalanceUI();
+      if (loyaltyRewards) renderDollieRewards();
+    }
+  } catch (_) {}
+
+  /* 2. Один общий запрос: повторные вызовы не плодят дубли */
+  const origLoad = window.loadLoyalty;
+  let inflight = null;
+  window.loadLoyalty = function () {
+    if (inflight) return inflight;
+    inflight = Promise.resolve(origLoad.apply(this, arguments)).then(() => {
+      if (typeof loyaltyBalance === 'number') {
+        try {
+          localStorage.setItem(KEY, JSON.stringify({
+            balance: loyaltyBalance, rewards: loyaltyRewards || null, first: !!firstOrderCompleted,
+          }));
+        } catch (_) {}
+      }
+    }).finally(() => { inflight = null; });
+    return inflight;
+  };
+
+  /* 3. Не ждём проверку согласия и прочие этапы запуска: просим баланс сразу */
+  window.loadLoyalty();
+
+  /* 4. Баланс изменился в другом месте (заказ, Фортуна, заявка) — запоминаем и это */
+  const origUpdate = window.updateLoyaltyBalanceUI;
+  window.updateLoyaltyBalanceUI = function () {
+    const r = origUpdate.apply(this, arguments);
+    if (typeof loyaltyBalance === 'number') {
+      try {
+        const st = JSON.parse(localStorage.getItem(KEY) || '{}');
+        st.balance = loyaltyBalance;
+        localStorage.setItem(KEY, JSON.stringify(st));
+      } catch (_) {}
+    }
+    return r;
+  };
+})();
+</script>
+<!-- ===== конец блока «мгновенные Dollies» ===== -->
+
+<!-- ===== DollieLand: отзывы без мерцания + плавный свайп фото ===== -->
+<style id="dl-reviews-smooth-css">
+  #tab-reviews.active > * { animation: none; }
+  .review-photos, .reviews-photos-grid, .my-review-photos {
+    touch-action: pan-x pan-y !important;
+    scroll-snap-type: x proximity !important;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .review-photo-thumb, .reviews-photo-cell { contain: paint; background: var(--pink-soft); }
+  .review-photo-thumb img, .reviews-photo-cell img { backface-visibility: hidden; transform: translateZ(0); }
+
+  .photo-lightbox-track { will-change: transform; }
+  .photo-lightbox-slide { contain: paint; backface-visibility: hidden; }
+  .photo-lightbox-slide img { transform: translateZ(0); }
+</style>
+<script id="dl-reviews-smooth-js">
+(function () {
+  /* ---------- 1. Лёгкие превью сразу, без подмены после показа ---------- */
+  function thumbify(html) {
+    const th = window.dlThumbUrl;
+    return String(html).replace(/<img src="([^"]+)"([^>]*)>/g, (m, src, rest) => {
+      const t = typeof th === 'function' ? th(src, 320) : null;
+      if (!t || t === src) return m;
+      rest = rest.replace(/\s*loading="eager"/, '').replace(/\s*fetchpriority="high"/, '');
+      return `<img src="${t}" data-dl-orig="${src}" loading="lazy" decoding="async"${rest}>`;
+    });
+  }
+  ['reviewPhotoGridHTML', 'renderAllPhotosGallery'].forEach(name => {
+    const orig = window[name];
+    if (typeof orig === 'function') window[name] = function () { return thumbify(orig.apply(this, arguments)); };
+  });
+
+  /* ---------- 2. Диф-обновление: меняются только изменившиеся блоки ---------- */
+  function hash(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+  const box = document.getElementById('reviews-content');
+  if (box) {
+    const desc = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+    Object.defineProperty(box, 'innerHTML', {
+      configurable: true,
+      get() { return desc.get.call(this); },
+      set(v) {
+        try {
+          if (typeof v === 'string' && v.trim()) {
+            const tpl = document.createElement('template');
+            tpl.innerHTML = v;
+            const fresh = Array.from(tpl.content.children);
+            if (fresh.length) {
+              const pool = new Map();
+              Array.from(box.children).forEach(el => {
+                const s = el.dataset.sig;
+                if (!s) return;
+                (pool.get(s) || pool.set(s, []).get(s)).push(el);
+              });
+              const final = fresh.map(n => {
+                const s = hash(n.outerHTML);
+                const reuse = pool.get(s) && pool.get(s).shift();
+                if (reuse) return reuse;
+                n.dataset.sig = s;
+                return n;
+              });
+              const keep = new Set(final);
+              Array.from(box.children).forEach(el => { if (!keep.has(el)) el.remove(); });
+              final.forEach((el, i) => {
+                const ref = box.children[i];
+                if (ref !== el) box.insertBefore(el, ref || null);
+              });
+              return;
+            }
+          }
+        } catch (e) { console.error('DollieLand: reviews diff —', e); }
+        desc.set.call(this, v);
+      },
+    });
+  }
+
+  /* ---------- 3. Отзывы с прошлого раза — сразу на экране ---------- */
+  const KEY = 'dl_reviews_v1_' + userId;
+  try {
+    const st = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (st && Array.isArray(st.list) && st.list.length && st.sort === reviewSort && !reviewsLoadedOnce) {
+      reviewListCache = st.list;
+      myReviewsCache = st.mine || [];
+      reviewableOrdersCache = st.el || [];
+      lastReviewsStats = st.stats || { total_reviews: st.list.length };
+      lastReviewsHasMore = !!st.more;
+      reviewsLoadedOnce = true;
+      renderReviewsPage({ stats: lastReviewsStats, has_more: lastReviewsHasMore });
+      updateMyReviewsBadge();
+    }
+  } catch (_) {}
+
+  const origLoad = window.loadReviews;
+  window.loadReviews = async function () {
+    const r = await origLoad.apply(this, arguments);
+    try {
+      if (reviewsLoadedOnce && reviewListCache.length) {
+        localStorage.setItem(KEY, JSON.stringify({
+          list: reviewListCache.slice(0, 30), mine: myReviewsCache, el: reviewableOrdersCache,
+          stats: lastReviewsStats, more: lastReviewsHasMore, sort: reviewSort,
+        }));
+      }
+    } catch (_) {}
+    return r;
+  };
+
+  /* Грузим отзывы заранее, пока пользователь на главной */
+  let tries = 0;
+  const wait = setInterval(() => {
+    tries++;
+    if (consentAccepted) { clearInterval(wait); setTimeout(() => window.loadReviews(false, { silentIfSame: true }), 600); }
+    else if (tries > 120) clearInterval(wait);
+  }, 500);
+
+  /* ---------- 4. Плавный свайп в полноэкранном просмотре ---------- */
+  const oldVp = document.getElementById('photo-lightbox-viewport');
+  if (oldVp) {
+    const vp = oldVp.cloneNode(true);          // клон без старых обработчиков
+    oldVp.replaceWith(vp);
+    const track = () => document.getElementById('photo-lightbox-track');
+    let sx = 0, sy = 0, st = 0, dx = 0, w = 0, axis = null, down = false, raf = 0;
+
+    const paint = px => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => { const t = track(); if (t) t.style.transform = `translate3d(${px}px,0,0)`; });
+    };
+    const settle = i => {
+      const last = lightboxState.photos.length - 1;
+      i = Math.max(0, Math.min(last, i));
+      const changed = i !== lightboxState.index;
+      lightboxState.index = i;
+      const t = track();
+      t.style.transition = 'transform .32s cubic-bezier(.22,1,.36,1)';
+      paint(-i * vp.clientWidth);
+      const c = document.getElementById('photo-lightbox-counter');
+      if (c) c.textContent = `${i + 1}/${lightboxState.photos.length}`;
+      if (changed) { updateLightboxBottom(); hapticSelection(); preload(i); }
+    };
+    function preload(i) {
+      [i - 1, i + 1, i + 2].forEach(k => { const p = lightboxState.photos[k]; if (p) { const im = new Image(); im.decoding = 'async'; im.src = p.url; } });
+    }
+
+    vp.addEventListener('pointerdown', e => {
+      if (!lightboxState.photos.length || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      down = true; axis = null; dx = 0; sx = e.clientX; sy = e.clientY; st = Date.now(); w = vp.clientWidth;
+      const t = track(); if (t) t.style.transition = 'none';
+      try { vp.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    vp.addEventListener('pointermove', e => {
+      if (!down) return;
+      dx = e.clientX - sx;
+      const dy = e.clientY - sy;
+      if (!axis && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+      if (axis !== 'x') return;
+      const i = lightboxState.index, last = lightboxState.photos.length - 1;
+      const eff = ((i === 0 && dx > 0) || (i === last && dx < 0)) ? dx * 0.3 : dx;   // «резинка» на краях
+      paint(-i * w + eff);
+    });
+    const end = cancelled => {
+      if (!down) return;
+      down = false;
+      if (axis !== 'x') { const t = track(); if (t) t.style.transition = ''; return; }
+      const v = cancelled ? 0 : dx / Math.max(1, Date.now() - st);
+      const d = cancelled ? 0 : dx;
+      let i = lightboxState.index;
+      if ((d < -w * 0.18 || v < -0.45)) i++;
+      else if ((d > w * 0.18 || v > 0.45)) i--;
+      settle(i);
+    };
+    vp.addEventListener('pointerup', () => end(false));
+    vp.addEventListener('pointercancel', () => end(true));
+    window.addEventListener('resize', () => {
+      if (!lightboxOpen) return;
+      const t = track(); if (!t) return;
+      t.style.transition = 'none';
+      t.style.transform = `translate3d(${-lightboxState.index * vp.clientWidth}px,0,0)`;
+    });
+
+    /* Соседние фото подгружаем сразу при открытии */
+    const origOpen = window.openPhotoLightbox;
+    window.openPhotoLightbox = function () {
+      const r = origOpen.apply(this, arguments);
+      preload(lightboxState.index);
+      return r;
+    };
+  }
+})();
+</script>
+<!-- ===== конец блока «отзывы без мерцания» ===== -->
+
 </body>
 </html>
