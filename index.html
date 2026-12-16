@@ -11422,21 +11422,22 @@ window.addEventListener('unhandledrejection', (e) => {
 
 <script id="dl-fortune-fix-js">
 (function () {
-  const MAX_V = 0.9;     // град/мс на полной скорости (~2,5 оборота в секунду)
-  const RAMP = 700;      // мс плавного разгона
+  const MAX_V = 0.72;       // скорость ~720°/с
+  const RAMP = 450;         // быстрый, но плавный разгон
   const norm = a => ((a % 360) + 360) % 360;
 
-  /* Если ответ не дошёл (таймаут/обрыв), но сервер мог успеть выдать приз — проверяем статус */
   async function recoverSpin(attemptsBefore) {
-    for (let i = 0; i < 4; i++) {
-      await fortuneSleep(1200);
+    for (let i = 0; i < 3; i++) {
+      await fortuneSleep(900);
       try {
-        const d = await apiFetch('/api/fortune/status', {}, { timeoutMs: 8000, retries: 0 });
-        if (d?.ok && d.last_reward && Number(d.available_attempts || 0) < attemptsBefore) {
+        const d = await apiFetch('/api/fortune/status', {}, { timeoutMs: 5000, retries: 0 });
+        const after = Number(d?.available_attempts ?? 0);
+        if (d?.ok && d.last_reward && after < attemptsBefore) {
           return {
             ok: true, recovered: true, reward: d.last_reward,
             available_attempts: d.available_attempts, bonus_attempts: d.bonus_attempts,
-            bonus_spins: d.bonus_spins, next_spin_at: d.next_spin_at, server_time: d.server_time,
+            bonus_spins: d.bonus_spins, next_spin_at: d.next_spin_at,
+            server_time: d.server_time, balance: d.balance
           };
         }
       } catch (_) {}
@@ -11455,93 +11456,150 @@ window.addEventListener('unhandledrejection', (e) => {
     const attemptsBefore = Number(fortuneStatus.available_attempts || 1);
     const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    if (btn) { btn.disabled = true; btn.innerHTML = '<svg class="icon"><use href="#icon-fortune"/></svg> Крутим…'; }
-    if (center) center.disabled = true;
-    wrap?.classList.add('spinning');
-    hapticImpact('medium');
-
-    /* ---- единая анимация: разгон → вращение → торможение с той же скорости ---- */
+    let raf = 0, landing = null, finishLanding = null, landingTimer = 0;
     let angle = norm(fortuneWheelRotation), v = 0, prev = performance.now();
-    let landing = null, raf = 0, finish;
-    const finished = new Promise(r => { finish = r; });
-    const paint = () => { if (el) { el.style.transition = 'none'; el.style.transform = `rotate(${angle}deg)`; } };
+    let stopped = false;
 
+    const paint = () => {
+      if (el) {
+        el.style.transition = 'none';
+        el.style.transform = `rotate(${angle}deg)`;
+      }
+    };
+    const stopRAF = () => {
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+    };
+    const completeLanding = () => {
+      if (!landing || stopped) return;
+      stopped = true;
+      clearTimeout(landingTimer);
+      angle = landing.from + landing.D;
+      paint();
+      stopRAF();
+      if (finishLanding) finishLanding();
+    };
     const frame = now => {
-      const dt = Math.min(50, Math.max(0, now - prev)); prev = now;
+      if (stopped) return;
+      const dt = Math.min(40, Math.max(0, now - prev));
+      prev = now;
       if (!landing) {
         v = Math.min(MAX_V, v + MAX_V * dt / RAMP);
         angle += v * dt;
       } else {
         const k = Math.min(1, Math.max(0, (now - landing.t0) / landing.T));
         angle = landing.from + landing.D * (1 - Math.pow(1 - k, 3));
-        if (k >= 1) { paint(); finish(); return; }
+        if (k >= 1) {
+          completeLanding();
+          return;
+        }
       }
       paint();
       raf = requestAnimationFrame(frame);
     };
 
-    async function land(targetMod) {
-      let n = 0;
-      while (v < MAX_V * 0.98 && n++ < 40) await fortuneSleep(30);   // дожидаемся полного разгона
-      const base = Math.max(900, Math.max(v, 0.2) * 3800 / 3);
-      const D = base + norm(targetMod - (angle + base));              // ровно до нужного сектора
-      // При включённом «уменьшении движения» сохраняем видимую, но короткую анимацию.
-      const T = reduced ? 1200 : Math.min(3 * D / Math.max(v, 0.2), 6000);
+    const land = async targetMod => {
+      // Не ждём бесконечно полного разгона: серверный ответ может прийти раньше.
+      const rampDeadline = Date.now() + 550;
+      while (v < MAX_V * 0.9 && Date.now() < rampDeadline) {
+        await fortuneSleep(20);
+      }
+      const current = norm(angle);
+      const delta = norm(targetMod - current);
+      const extraTurns = reduced ? 1 : 2;
+      const D = 360 * extraTurns + delta;
+      const T = reduced ? 900 : 2500;
       landing = { from: angle, D, T, t0: performance.now() };
-      await finished;
-    }
+      stopped = false;
+      const done = new Promise(resolve => { finishLanding = resolve; });
+      // Резервный финиш: если Telegram/WebView заморозит requestAnimationFrame,
+      // результат всё равно фиксируется и интерфейс не останется заблокированным.
+      landingTimer = setTimeout(completeLanding, T + 1200);
+      if (!raf) {
+        prev = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+      await done;
+    };
 
-    // Запускаем RAF и при prefers-reduced-motion: иначе колесо могло сразу показать приз.
-    raf = requestAnimationFrame(frame);
+    try {
+      if (btn) { btn.disabled = true; btn.innerHTML = '<svg class="icon"><use href="#icon-fortune"/></svg> Крутим…'; }
+      if (center) center.disabled = true;
+      wrap?.classList.add('spinning');
+      hapticImpact('medium');
 
-    /* ---- запрос: результат определяет только сервер ---- */
-    let res;
-    try { res = await apiPost('/api/fortune/spin', {}, 30000); }
-    catch (_) { res = { ok: false, error: 'network' }; }
-    if (!res?.ok && res?.error === 'network') res = (await recoverSpin(attemptsBefore)) || res;
+      raf = requestAnimationFrame(frame);
 
-    if (!res?.ok || !res.reward) {
-      await land(norm(angle + 90));
-      cancelAnimationFrame(raf);
-      fortuneWheelRotation = norm(angle); angle = fortuneWheelRotation; paint();
+      let res;
+      try {
+        res = await apiPost('/api/fortune/spin', {}, 18000);
+      } catch (_) {
+        res = { ok: false, error: 'network' };
+      }
+      if (!res?.ok && res?.error === 'network') {
+        res = (await recoverSpin(attemptsBefore)) || res;
+      }
+
+      if (!res?.ok || !res.reward) {
+        await land(norm(angle + 90));
+        fortuneWheelRotation = norm(angle);
+        wrap?.classList.remove('spinning');
+        hapticNotification('error');
+        showToast(res?.error === 'network'
+          ? 'Не удалось получить ответ сервера. Обновите Фортуну и проверьте попытки'
+          : (FORTUNE_ERRORS[res?.error] || FORTUNE_ERRORS.internal_error));
+        return;
+      }
+
+      if (res.server_time) syncFortuneClock(res.server_time);
+      const key = fortuneRewardKey(res.reward);
+      const idx = Math.max(0, FORTUNE_WHEEL_ORDER.indexOf(key));
+      const target = norm(360 - (idx * FORTUNE_SEG + FORTUNE_SEG / 2)
+        + (Math.random() - 0.5) * FORTUNE_SEG * 0.28);
+
+      await land(target);
+      fortuneWheelRotation = norm(angle);
       wrap?.classList.remove('spinning');
-      hapticNotification('error');
-      showToast(res?.error === 'network' ? 'Нет соединения. Проверьте баланс и попробуйте ещё раз'
-                                         : (FORTUNE_ERRORS[res?.error] || FORTUNE_ERRORS.internal_error));
-      fortuneSpinInFlight = false;
-      await loadFortuneStatus();
+      await fortuneSleep(120);
+
+      const remaining = Number(res.available_attempts ?? res.bonus_attempts ?? 0);
+      fortuneStatus = {
+        ...fortuneStatus,
+        available: remaining > 0,
+        available_attempts: remaining,
+        bonus_spins: Number(res.bonus_spins ?? res.bonus_attempts ?? 0),
+        next_spin_at: res.next_spin_at,
+        last_reward: res.reward
+      };
+      if (res.reward.type === 'dollies' && typeof res.balance === 'number') {
+        loyaltyBalance = res.balance;
+        updateLoyaltyBalanceUI();
+      }
+      renderFortune();
+      renderFortuneEntry();
+      openFortuneResult(res);
+      hapticNotification('success');
       loadLoyalty();
-      if (fortuneStatus?.available) renderFortune();
-      return;
+      loadNotifications(false);
+      loadFortuneStatus({ silent: true });
+      if (dollieHistoryLoadedOnce) loadLoyaltyHistory(true);
+    } catch (err) {
+      console.error('DollieLand fortune spin failed:', err);
+      showToast('Не удалось завершить вращение. Обновите Фортуну и попробуйте снова');
+      try { await loadFortuneStatus(); } catch (_) {}
+    } finally {
+      clearTimeout(landingTimer);
+      stopRAF();
+      wrap?.classList.remove('spinning');
+      fortuneSpinInFlight = false;
+      if (center) center.disabled = !fortuneStatus?.available;
+      // renderFortune() создаёт новую кнопку; при ошибке возвращаем текущую в рабочее состояние.
+      const currentBtn = document.getElementById('fortune-spin-btn');
+      if (currentBtn && fortuneStatus?.available) {
+        currentBtn.disabled = false;
+        currentBtn.innerHTML = '<svg class="icon"><use href="#icon-fortune"/></svg> Крутить';
+      }
     }
-    if (res.server_time) syncFortuneClock(res.server_time);
-
-    const key = fortuneRewardKey(res.reward);
-    const idx = Math.max(0, FORTUNE_WHEEL_ORDER.indexOf(key));
-    const target = norm(360 - (idx * FORTUNE_SEG + FORTUNE_SEG / 2) + (Math.random() - 0.5) * FORTUNE_SEG * 0.5);
-    await land(target);
-    cancelAnimationFrame(raf);
-    fortuneWheelRotation = norm(angle); angle = fortuneWheelRotation; paint();
-    wrap?.classList.remove('spinning');
-    await fortuneSleep(250);
-
-    fortuneStatus = { ...fortuneStatus,
-      available: Number(res.available_attempts ?? res.bonus_attempts ?? 0) > 0,
-      available_attempts: Number(res.available_attempts ?? res.bonus_attempts ?? 0),
-      bonus_spins: Number(res.bonus_spins ?? res.bonus_attempts ?? 0),
-      next_spin_at: res.next_spin_at, last_reward: res.reward };
-    if (res.reward.type === 'dollies' && typeof res.balance === 'number') {
-      loyaltyBalance = res.balance; updateLoyaltyBalanceUI();
-    }
-    fortuneSpinInFlight = false;
-    renderFortune();
-    renderFortuneEntry();
-    openFortuneResult(res);
-    hapticNotification('success');
-    loadLoyalty();                     // реальный баланс с сервера
-    loadNotifications(false);
-    loadFortuneStatus({ silent: true });
-    if (dollieHistoryLoadedOnce) loadLoyaltyHistory(true);
   };
 })();
 </script>
