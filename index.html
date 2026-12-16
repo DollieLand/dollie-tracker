@@ -10864,5 +10864,93 @@ window.addEventListener('unhandledrejection', (e) => {
 })();
 </script>
 <!-- ===== конец блока галереи ===== -->
+<!-- ===== DollieLand: каталог без мерцания (диф-обновление вместо перерисовки) ===== -->
+<style id="dl-flicker-fix-css">
+  .cat-slide img { opacity: 1 !important; transition: none !important; }
+  .cat-slide img.hi { opacity: 0 !important; transition: opacity .25s ease !important; }
+  .cat-slide img.hi.ld { opacity: 1 !important; }
+</style>
+<script id="dl-flicker-fix-js">
+(function () {
+  function hash(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+
+  /* Карточка получает ключ (id товара) и подпись содержимого; первое фото грузится сразу */
+  const prevCard = window.catalogCardHTML;
+  window.catalogCardHTML = function (p) {
+    const html = prevCard.apply(this, arguments).replace(' loading="lazy"', '');
+    return html.replace('<article ', `<article data-pid="${escapeAttr(String(p.id))}" data-sig="${hash(html)}" `);
+  };
+
+  /* Сравнение данных товара: с фото / без фото */
+  window.catalogDetailSig = function (p, withImages) {
+    if (withImages) return JSON.stringify(p);
+    const c = { ...p };
+    ['images', 'image_url', 'image_count', 'thumbnail', 'thumbnail_url', 'photos'].forEach(k => delete c[k]);
+    return JSON.stringify(c);
+  };
+
+  /* Любая запись в #catalog-list обновляет только изменившиеся карточки */
+  const list = document.getElementById('catalog-list');
+  if (!list) return;
+  const desc = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+
+  function reconcile(html) {
+    if (html.indexOf('catalog-grid') < 0) return false;
+    const grid = Array.from(list.children).find(c => c.classList.contains('catalog-grid'));
+    if (!grid) return false;
+    const tpl = document.createElement('template');
+    tpl.innerHTML = html;
+    const newKids = Array.from(tpl.content.children);
+    const ngrid = newKids.find(c => c.classList.contains('catalog-grid'));
+    if (!ngrid) return false;
+
+    const old = new Map();
+    Array.from(grid.children).forEach(a => old.set(a.dataset.pid, a));
+    const newSig = new Map();
+    Array.from(ngrid.children).forEach(a => newSig.set(a.dataset.pid, a.dataset.sig));
+
+    const used = new Set();
+    let cursor = grid.firstElementChild;
+    Array.from(ngrid.children).forEach(na => {
+      const pid = na.dataset.pid;
+      // пропускаем старые карточки, которые будут удалены или заменены
+      while (cursor && newSig.get(cursor.dataset.pid) !== cursor.dataset.sig) cursor = cursor.nextElementSibling;
+      const ex = old.get(pid);
+      if (ex && ex.dataset.sig === na.dataset.sig && !used.has(pid)) {
+        used.add(pid);
+        if (ex === cursor) cursor = cursor.nextElementSibling;
+        else grid.insertBefore(ex, cursor);
+      } else {
+        grid.insertBefore(na, cursor);
+      }
+    });
+    old.forEach((el, pid) => { if (!used.has(pid)) el.remove(); });
+
+    // всё, что вне сетки (плашка поиска по фото, кнопка «Показать ещё»), заменяем как обычно
+    Array.from(list.children).forEach(c => { if (c !== grid) c.remove(); });
+    let beforeGrid = true;
+    newKids.forEach(c => {
+      if (c === ngrid) { beforeGrid = false; return; }
+      if (beforeGrid) list.insertBefore(c, grid); else list.appendChild(c);
+    });
+    return true;
+  }
+
+  Object.defineProperty(list, 'innerHTML', {
+    configurable: true,
+    get() { return desc.get.call(this); },
+    set(v) {
+      try { if (typeof v === 'string' && reconcile(v)) return; }
+      catch (e) { console.error('DollieLand: reconcile —', e); }
+      desc.set.call(this, v);
+    },
+  });
+
+  // Перерисуем уже готовый каталог один раз новым способом
+  if (typeof catalogLoadedOnce !== 'undefined' && catalogLoadedOnce) renderCatalog();
+})();
+</script>
+<!-- ===== конец блока «без мерцания» ===== -->
+
 </body>
 </html>
