@@ -3054,7 +3054,7 @@ document.addEventListener('click', function(event) {
 
 /* API */
 renderMyTelegramAvatar();
-syncMyTelegramProfile();
+setTimeout(syncMyTelegramProfile, 5000);
 
 async function apiFetch(path, params, opts) {
   const { timeoutMs = 12000, retries = 1 } = opts || {};
@@ -3089,6 +3089,37 @@ async function apiFetch(path, params, opts) {
   }
   throw lastError;
 }
+
+/* Один bootstrap-запрос вместо серии параллельных стартовых запросов. */
+window.__dlBoot = Promise.resolve();
+(function () {
+  if (!userId) return;
+  const orig = apiFetch;
+  const MAP = {
+    '/api/theme/active':'theme', '/api/me/theme_preference':'theme_preference',
+    '/api/user_orders':'orders', '/api/me/loyalty':'loyalty', '/api/banners':'banners',
+    '/api/me/notifications':'notifications', '/api/fortune/status':'fortune',
+    '/api/me/search_requests':'search_requests', '/api/catalog/new':'new_products'
+  };
+  const used = new Set(), t0 = Date.now();
+  let parts = null;
+  window.__dlBoot = (async () => {
+    try {
+      const d = await orig('/api/me/bootstrap', {}, { timeoutMs: 15000, retries: 1 });
+      if (d && d.ok) parts = d.parts;
+    } catch (_) {}
+  })();
+  apiFetch = async function (path, params, opts) {
+    const key = MAP[path];
+    if (key && !used.has(key) && Date.now() - t0 < 20000) {
+      used.add(key);
+      await window.__dlBoot;
+      const p = parts && parts[key];
+      if (p && p.status === 200 && p.body && p.body.ok) return p.body;
+    }
+    return orig(path, params, opts);
+  };
+})();
 
 async function apiPatch(path, body, timeoutMs = 15000) {
   const headers = { 'Content-Type': 'application/json' };
@@ -3126,7 +3157,7 @@ function recordMiniAppOpen() {
   if (!userId) return;
   apiPost('/api/me/app-open', {}).catch(() => {});
 }
-recordMiniAppOpen();
+setTimeout(recordMiniAppOpen, 6000);
 
 // PWA install analytics: record a real installation when the browser fires
 // appinstalled, and also detect launches from an installed standalone PWA.
@@ -7434,7 +7465,7 @@ function continueBootstrapAfterConsent() {
 let preloaderSafetyTimer = setTimeout(() => {
   console.warn('DollieLand: сработал аварийный таймер прелоадера');
   hidePreloader();
-}, 4000);
+}, 5500);
 
 async function bootstrap() {
   try {
@@ -7475,6 +7506,7 @@ async function bootstrap() {
     }
 
     await minDelay;
+    await Promise.race([window.__dlBoot, new Promise(r => setTimeout(r, 3500))]);
     clearTimeout(preloaderSafetyTimer);
     preloaderSafetyTimer = null;
 
@@ -8974,7 +9006,7 @@ window.addEventListener('unhandledrejection', (e) => {
 
     if (consentAccepted) {
       window.clearInterval(consentWatcher);
-      window.setTimeout(scheduleCatalogPrefetch, 1800);
+      window.setTimeout(scheduleCatalogPrefetch, 6000);
       return;
     }
 
@@ -11117,7 +11149,7 @@ window.addEventListener('unhandledrejection', (e) => {
   let tries = 0;
   const wait = setInterval(() => {
     tries++;
-    if (consentAccepted) { clearInterval(wait); setTimeout(() => window.loadReviews(false, { silentIfSame: true }), 600); }
+    if (consentAccepted) { clearInterval(wait); setTimeout(() => window.loadReviews(false, { silentIfSame: true }), 5000); }
     else if (tries > 120) clearInterval(wait);
   }, 500);
 
