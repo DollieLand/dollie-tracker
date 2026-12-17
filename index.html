@@ -11810,7 +11810,7 @@ window.addEventListener('unhandledrejection', (e) => {
   const bch = window.bannerCardHTML;
   if (typeof bch === 'function') {
     window.bannerCardHTML = function (b, i) {
-      if (b.image_url && !String(b.title || '').trim())
+      if (b.image_url && ['', '-'].includes(String(b.title || '').trim()))
         return `<div class="banner-card banner-full" ${b.link ? `onclick="openBannerLink(${i})"` : ''}><img src="${escapeAttr(b.image_url)}" alt="" loading="lazy" decoding="async"></div>`;
       return bch(b, i);
     };
@@ -11862,5 +11862,53 @@ window.addEventListener('unhandledrejection', (e) => {
 })();
 </script>
 
+
+<style id="dl-home-ref-fix">
+  html:not([data-theme="dark"]):not([data-seasonal-theme="halloween"]){--bg:#FDF2F8}
+
+  .greeting h1{font-size:23px;letter-spacing:-.3px}
+  .greeting p{font-size:13px;margin-bottom:14px}
+
+  /* Dollie Club */
+  .dollie-card.dl-club{min-height:0;padding:18px 20px 16px;border-radius:24px;border:1px solid rgba(255,255,255,.9);
+    background:linear-gradient(100deg,#FBF3F6 0%,#FBE9EF 55%,#FAE5EC 100%);
+    box-shadow:0 8px 24px rgba(231,142,173,.14)}
+  html[data-theme="dark"] .dollie-card.dl-club{background:linear-gradient(100deg,var(--surface),var(--pink-soft));border-color:var(--border)}
+  .dl-club-bow{right:0;top:0;transform:none;width:auto;height:100%;max-width:62%;object-fit:cover;object-position:left center}
+  .dl-club .dollie-label{font-size:12.5px;letter-spacing:.2px}
+  .dl-club .dollie-card-top{margin-bottom:6px}
+  .dl-club .dollie-balance-num{font-size:38px;line-height:1;letter-spacing:-.5px;color:#4A2B39}
+  html[data-theme="dark"] .dl-club .dollie-balance-num{color:var(--text)}
+  .dl-club .dollie-balance-unit{font-size:12px}
+  .dl-club .dollie-value-rub{font-size:12.5px;margin-top:5px}
+  .dl-club .dollie-history-link{margin-top:10px;padding:7px 14px;font-size:13px}
+  .dl-club .dollie-history-link .icon{width:13px;height:13px}
+
+  /* плитки */
+  .home-tiles{gap:9px;margin:10px 0 12px}
+  .home-tile{padding:10px 9px;gap:8px;border-radius:18px;background:var(--surface);border-color:rgba(255,255,255,.9)}
+  .home-tile-ico{width:38px;height:38px}
+  .home-tile-ico .dl-ico{width:30px;height:30px}
+  .home-tile-ico .icon{width:19px;height:19px}
+  .home-tile-text b{font-size:13.5px;white-space:nowrap}
+  .home-tile-text span{font-size:11.5px}
+  .home-tile .chev{width:14px;height:14px}
+
+  /* баннеры: на всю ширину, ниже и аккуратнее */
+  #banner-row{padding-right:0}
+  #banner-row .banner-card{flex:0 0 100%;max-width:100%;min-height:138px;border-radius:24px;
+    background:linear-gradient(115deg,#FDE8EF 35%,#FAD6E3)}
+  #banner-row .banner-card-text{flex:0 0 56%;padding:18px 4px 18px 20px;gap:12px}
+  #banner-row .banner-title{font-size:22px}
+  #banner-row .banner-cta{padding:9px 16px;font-size:13px}
+  #banner-row .banner-image-wrap{width:52%}
+  #banner-row .banner-card.banner-full{aspect-ratio:2409/749;min-height:0}
+
+  .home-sec-head h2{font-size:19px}
+  .home-sec-head button{font-size:13px}
+  .rec-card{border-radius:20px;border-color:rgba(255,255,255,.9)}
+  .rec-name{font-size:13.5px}
+  .rec-price{font-size:18px}
+</style>
 </body>
 </html>
