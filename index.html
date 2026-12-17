@@ -2301,14 +2301,15 @@
 
     <button class="dollie-card dl-club" onclick="openDolliesSheet()">
       <div id="halloween-dollie-pumpkin-slot" aria-hidden="true"></div>
-      <img class="dl-club-bow" src="icons/home-bow.png" alt="" decoding="async" onerror="this.remove()">
       <div class="dollie-card-top"><span class="dollie-label">Dollie Club</span></div>
       <div class="dollie-balance-row">
         <span class="dollie-balance-num" id="dollie-balance-home">—</span>
         <span class="dollie-balance-unit">Dollies</span>
       </div>
       <div class="dollie-value-rub" id="dollie-value-home">≈ — ₽ скидки</div>
-      <div class="dollie-history-link">История <svg class="icon"><use href="#icon-chevron-right"/></svg></div>
+      <div class="dollie-history-link">История
+        <svg class="icon" viewBox="0 0 24 24" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </div>
     </button>
 
     <div class="home-tiles">
@@ -10607,13 +10608,17 @@ window.addEventListener('unhandledrejection', (e) => {
   }
 
   function newArrivalsCardHTML() {
-    const p = current(newArrivals.find(x => catalogImages(current(x))[0]) || newArrivals[0]);
-    const img = catalogImages(p)[0];
+    const list = newArrivals.concat(catalogCache || []);
+    let img = '';
+    for (const x of list) {
+      img = (typeof catalogImages === 'function' ? catalogImages(x) : []).find(u => !/size_chart_/.test(u)) || '';
+      if (img) break;
+    }
     const src = img && window.dlThumbUrl ? (window.dlThumbUrl(img, 480) || img) : img;
     return `<div class="banner-card na-banner" role="button" tabindex="0" onclick="switchTab('catalog')">
-      <div class="banner-card-text"><div class="banner-title">Новинки<br>в каталоге</div>
-        <span class="banner-cta">Смотреть <svg class="icon"><use href="#icon-chevron-right"/></svg></span></div>
-      ${src ? `<div class="banner-image-wrap"><img src="${escapeAttr(src)}" alt="" decoding="async"></div>` : ''}</div>`;
+      <div class="na-text"><div class="na-title">Новинки<br>в каталоге</div>
+        <span class="na-btn">Смотреть <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></div>
+      ${src ? `<div class="na-img"><img src="${escapeAttr(src)}" alt="" decoding="async"></div>` : ''}</div>`;
   }
 
   function renderCombinedBanners() {
@@ -10622,8 +10627,10 @@ window.addEventListener('unhandledrejection', (e) => {
     const dots = document.getElementById('banner-dots');
     if (!section || !row || !dots) return;
 
-    const regular = (bannersCache || []).map((b, i) => bannerCardHTML(b, i));
-    const arrivals = newArrivals.length ? [newArrivalsCardHTML()] : [];
+    const regular = (bannersCache || []).map((b, i) => ({ b, i }))
+      .filter(({ b }) => b.link !== 'app:catalog' && !/^новинки/i.test(String(b.title || '')))
+      .map(({ b, i }) => bannerCardHTML(b, i));
+    const arrivals = [newArrivalsCardHTML()];
     const html = arrivals.concat(regular);
     combinedSlideCount = html.length;
 
@@ -11909,6 +11916,85 @@ window.addEventListener('unhandledrejection', (e) => {
   .rec-card{border-radius:20px;border-color:rgba(255,255,255,.9)}
   .rec-name{font-size:13.5px}
   .rec-price{font-size:18px}
+</style>
+<style id="dl-home-pixel">
+  html:not([data-theme="dark"]):not([data-seasonal-theme="halloween"]){--bg:#FCEFF5}
+  :root{--nav-h:60px}
+  html:not([data-theme="dark"]):not([data-seasonal-theme="halloween"]) #tab-home,
+  html:not([data-theme="dark"]):not([data-seasonal-theme="halloween"]) .nav-item.active{--pink-accent:#E2679A}
+  .nav-item.active{color:var(--pink-accent)}
+
+  /* шапка */
+  #tab-home{padding:calc(var(--safe-t) + 5px) 16px 12px}
+  #tab-home .app-header{margin-bottom:12px}
+  #tab-home .brand{font-size:23.5px;font-weight:500}
+  #tab-home .icon-btn{width:42px;height:42px}
+  #tab-home .icon-btn .icon{width:21px;height:21px}
+  .greeting h1{font-size:22px;line-height:1.3;letter-spacing:-.2px}
+  .greeting p{font-size:14px;margin:2px 0 15px}
+
+  /* Dollie Club: 358 × 130 */
+  .dollie-card.dl-club{height:130px;min-height:0;margin:0;padding:14px 21px 11px;border-radius:24px;
+    display:flex;flex-direction:column;align-items:flex-start;
+    background:linear-gradient(100deg,#FDF1F6 0%,#FBE8EF 55%,#F9DFE9 100%);
+    border:1px solid rgba(255,255,255,.95);box-shadow:0 8px 22px rgba(231,142,173,.13)}
+  .dl-club .dollie-card-top{margin:0 0 3px}
+  .dl-club .dollie-label{font-size:12.5px;line-height:16px}
+  .dl-club .dollie-balance-num{font-size:32px;line-height:1;letter-spacing:-.5px}
+  .dl-club .dollie-balance-unit{font-size:13.5px}
+  .dl-club .dollie-value-rub{font-size:13.5px;margin-top:4px;line-height:17px}
+  .dl-club .dollie-history-link{margin-top:auto;height:26px;padding:0 14px;border-radius:999px;gap:6px;
+    font-size:13px;background:rgba(255,255,255,.62);box-shadow:0 3px 10px rgba(231,142,173,.14)}
+  .dl-club .dollie-history-link .icon{width:14px;height:14px}
+
+  /* плитки: 172 × 54 */
+  .home-tiles{gap:13px;margin:15px 0 16px}
+  .home-tile{height:54px;padding:0 12px 0 11px;gap:11px;border-radius:20px;
+    background:rgba(255,255,255,.72);border:1px solid rgba(255,255,255,.95);box-shadow:0 6px 18px rgba(231,142,173,.10)}
+  .home-tile-ico{width:38px;height:38px}
+  .home-tile-ico .dl-ico{width:38px;height:38px}
+  .home-tile-ico .icon{width:19px;height:19px}
+  .home-tile-ico .dot{display:none}
+  .home-tile-text{gap:1px}
+  .home-tile-text b{font-size:14px;line-height:17px}
+  .home-tile-text span,.home-tile-text .fortune-entry-sub,.home-tile-text .fortune-entry-sub.ready{font-size:12px;line-height:15px;color:var(--text-secondary)}
+
+  /* баннер Новинки: 358 × 102 */
+  #banner-section{margin:0}
+  #banner-row{padding:0;margin:0}
+  #banner-row .banner-card.na-banner{flex:0 0 100%;max-width:100%;height:102px;min-height:0;padding:0;border:0;
+    display:block;position:relative;overflow:hidden;border-radius:24px;
+    background:linear-gradient(100deg,#FCE4ED 0%,#FADCE8 45%,#F6C3D7 100%)}
+  .na-text{position:absolute;left:20px;top:16px;bottom:11px;z-index:2;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start}
+  .na-title{font-size:20px;line-height:21px;font-weight:800;letter-spacing:-.2px;color:#3A1F2A;text-align:left}
+  html[data-theme="dark"] .na-title{color:var(--text)}
+  .na-btn{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 13px;border-radius:999px;background:#fff;
+    color:var(--pink-accent);font-size:13px;font-weight:700;box-shadow:0 3px 10px rgba(226,103,154,.12)}
+  .na-btn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  .na-img{position:absolute;right:0;top:0;bottom:0;width:54%;overflow:hidden;
+    -webkit-mask-image:linear-gradient(to right,transparent,#000 40%);mask-image:linear-gradient(to right,transparent,#000 40%)}
+  .na-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 10%;
+    transform:scale(1.9);transform-origin:50% 12%;mix-blend-mode:multiply}
+  .banner-dots{gap:5px;margin:10px 0 0}
+  .banner-dot,.banner-dot.active{width:12px;height:5px;border-radius:3px}
+  .banner-dot.active{background:var(--pink-accent)}
+
+  /* рекомендации: горизонтальная лента, 2 карточки на экране */
+  .home-sec-head{margin:14px 2px 12px}
+  .home-sec-head h2{font-size:17px;font-weight:700;letter-spacing:-.2px}
+  .home-sec-head button{font-size:12.5px}
+  .rec-grid{display:flex;gap:12px;overflow-x:auto;overflow-y:hidden;margin:0 -16px;padding:0 16px 2px;
+    scroll-snap-type:x mandatory;scroll-padding-left:16px;-webkit-overflow-scrolling:touch;
+    overscroll-behavior-x:contain;scrollbar-width:none}
+  .rec-grid::-webkit-scrollbar{display:none}
+  .rec-card{flex:0 0 calc((100% - 12px) / 2);scroll-snap-align:start;padding:4px 10px 8px;border-radius:22px;
+    background:rgba(255,255,255,.78);border:1px solid rgba(255,255,255,.95);box-shadow:0 6px 18px rgba(231,142,173,.10)}
+  .rec-img{aspect-ratio:auto;height:112px}
+  .rec-heart{top:4px;right:4px;width:26px;height:26px;color:#AE9FA5}
+  .rec-heart .icon{width:17px;height:17px;stroke-width:1.5}
+  .rec-name{margin-top:8px;font-size:12.5px;line-height:14.5px;font-weight:600;min-height:29px}
+  .rec-price{margin-top:3px;font-size:17px;line-height:22px}
+  .rec-price s{font-size:11px}
 </style>
 </body>
 </html>
