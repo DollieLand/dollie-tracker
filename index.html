@@ -8010,6 +8010,52 @@ window.addEventListener('unhandledrejection', (e) => {
   }
 })();
 </script>
+<script id="dl-instant-home">
+(function () {
+  if (!userId) return;
+  const PATHS = {
+    '/api/catalog/recommended': 'rec', '/api/banners': 'ban', '/api/user_orders': 'ord',
+    '/api/fortune/status': 'for', '/api/catalog/new': 'new', '/api/me/notifications': 'not'
+  };
+  const K = k => 'dl_home_v2_' + userId + '_' + k;
+  const served = new Set();
+  const read = k => { try { return JSON.parse(localStorage.getItem(K(k)) || 'null'); } catch (_) { return null; } };
+
+  const orig = apiFetch;
+  apiFetch = async function (path, params, opts) {
+    const key = PATHS[path];
+    if (!key) return orig(path, params, opts);
+    if (!served.has(key)) {                       // первый вызов — мгновенно из сохранённого
+      served.add(key);
+      const c = read(key);
+      if (c && c.ok) {
+        if (key === 'for') c.server_time = new Date().toISOString();
+        return c;
+      }
+    }
+    const d = await orig(path, params, opts);     // остальные вызовы — свежие, и запоминаем
+    if (d && d.ok) { try { localStorage.setItem(K(key), JSON.stringify(d)); } catch (_) {} }
+    return d;
+  };
+
+  function early() {
+    const hasCache = ['rec', 'ban', 'ord'].some(k => read(k));
+    if (!hasCache) return;                        // самый первый запуск — кэша ещё нет
+    try { loadRecommended(); } catch (_) {}
+    try { loadBanners(); } catch (_) {}
+    try { loadOrders(false); } catch (_) {}
+    try { loadFortuneStatus({ silent: true }); } catch (_) {}
+    try { loadNotifications(false); } catch (_) {}
+    let consentOk = false;
+    try { consentOk = localStorage.getItem('dl_consent_ok_' + userId) === '1'; } catch (_) {}
+    if (consentOk) setTimeout(hidePreloader, 60);  // экран сразу, без ожидания сервера
+    setTimeout(() => { try { loadNewArrivals(true); } catch (_) {} }, 1500);   // свежие новинки в фоне
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', early);
+  else early();
+})();
+</script>
+
 <!-- ===== конец блока привязки заказа ===== -->
 
 <!-- ===== DollieLand: Dollies в заявке из каталога ===== -->
