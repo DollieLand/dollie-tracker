@@ -11581,5 +11581,115 @@ window.addEventListener('unhandledrejection', (e) => {
 })();
 </script>
 
+
+
+<style id="dl-catalog-ref-look">
+  /* Заголовок */
+  #tab-catalog .screen-header { margin-bottom: 18px; }
+  #tab-catalog .screen-header h1 {
+    font-family: 'Fraunces', Georgia, serif; font-style: normal; font-weight: 500;
+    font-size: 40px; letter-spacing: -.5px; line-height: 1.05; color: var(--text);
+  }
+  html:not([data-theme="dark"]) #tab-catalog .screen-header h1 { color: #4A2233; }
+
+  /* Кнопка обновления — круглая */
+  #tab-catalog #catalog-refresh-btn {
+    width: 52px; height: 52px; padding: 0; justify-content: center; border-radius: 50%;
+    border: 1px solid var(--border); box-shadow: 0 8px 22px rgba(231,142,173,.14);
+  }
+  #tab-catalog #catalog-refresh-btn .icon { width: 22px; height: 22px; }
+
+  /* Лишние тексты скрываем */
+  #tab-catalog .catalog-intro,
+  #tab-catalog .dl-catalog-search-hint { display: none; }
+
+  /* Строка поиска */
+  #tab-catalog .dl-catalog-search {
+    min-height: 58px; padding: 0 9px 0 20px; gap: 12px; margin: 0 0 14px;
+    border-radius: 999px; background: var(--surface); border: 1px solid var(--border);
+    box-shadow: 0 8px 24px rgba(231,142,173,.13);
+  }
+  #tab-catalog .dl-catalog-search > svg { width: 22px; height: 22px; }
+  #tab-catalog .dl-catalog-search input { font-size: 15px; }
+  #tab-catalog .dl-catalog-search-photo {
+    width: 42px; height: 42px; flex-basis: 42px; border-radius: 50%;
+    background: var(--pink-soft); color: var(--pink-accent);
+  }
+  #tab-catalog .dl-catalog-search-photo svg { width: 21px; height: 21px; }
+
+  /* Карточка «Поиск для меня» */
+  #tab-catalog .catalog-search-entry {
+    margin: 0 0 16px; border-radius: 26px; border-color: var(--border);
+    background: linear-gradient(150deg, var(--surface-soft) 0%, var(--surface) 100%);
+    box-shadow: 0 10px 28px rgba(231,142,173,.14);
+  }
+  #tab-catalog .catalog-search-entry .search-entry-top { padding: 18px 16px 18px 18px; gap: 14px; }
+  #tab-catalog .catalog-search-entry .search-entry-icon {
+    position: relative; flex: 0 0 64px; width: 64px; height: 64px; border-radius: 20px;
+    background: var(--pink-soft);
+  }
+  #tab-catalog .catalog-search-entry .search-entry-icon .icon { width: 30px; height: 30px; }
+  #tab-catalog .catalog-search-entry .search-entry-icon::after {
+    content: ''; position: absolute; top: -6px; right: -6px; width: 22px; height: 22px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2C12.8 7.5 14.5 9.2 20 10C14.5 10.8 12.8 12.5 12 18C11.2 12.5 9.5 10.8 4 10C9.5 9.2 11.2 7.5 12 2Z' fill='none' stroke='%23E78EAD' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;
+  }
+  #tab-catalog .catalog-search-entry .search-entry-title { font-size: 17px; font-weight: 800; }
+  #tab-catalog .catalog-search-entry .search-entry-sub { font-size: 12.5px; }
+
+  /* Категории */
+  #tab-catalog .cat-chips-bar { margin: 0 -18px 8px; padding: 0 18px; }
+  #tab-catalog .cat-chips { gap: 10px; padding: 4px 0 10px; }
+  #tab-catalog .cat-chip {
+    padding: 14px 22px; font-size: 15px; font-weight: 800; gap: 8px;
+    box-shadow: 0 6px 16px rgba(231,142,173,.10);
+  }
+  #tab-catalog .cat-chip .n { font-size: 14px; font-weight: 600; }
+  #tab-catalog .cat-chip.active {
+    background: linear-gradient(135deg, #F192B3, #E5679A); border-color: transparent;
+    box-shadow: 0 8px 20px rgba(229,103,154,.32);
+  }
+  #tab-catalog .cat-chips-bar.sub .cat-chip { padding: 10px 16px; font-size: 13.5px; }
+</style>
+
+<script id="dl-catalog-ref-order">
+(function () {
+  // Подключаем прямое начертание Fraunces: в основном CSS подключён только курсив.
+  if (!document.getElementById('dl-fraunces-upright')) {
+    const l = document.createElement('link');
+    l.id = 'dl-fraunces-upright';
+    l.rel = 'stylesheet';
+    l.href = 'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap';
+    document.head.appendChild(l);
+  }
+
+  function fix() {
+    const tab = document.getElementById('tab-catalog');
+    if (!tab) return;
+
+    const seq = [
+      tab.querySelector('.screen-header'),
+      tab.querySelector('.dl-catalog-search-wrap'),
+      tab.querySelector('.catalog-search-entry'),
+      tab.querySelector('#cat-chips-bar'),
+      tab.querySelector('#cat-subchips-bar')
+    ].filter(Boolean);
+
+    for (let i = 1; i < seq.length; i++) {
+      if (seq[i - 1].nextElementSibling !== seq[i]) {
+        seq[i - 1].insertAdjacentElement('afterend', seq[i]);
+      }
+    }
+  }
+
+  fix();
+
+  const tab = document.getElementById('tab-catalog');
+  if (tab) {
+    const observer = new MutationObserver(fix);
+    observer.observe(tab, { childList: true, subtree: true });
+  }
+})();
+</script>
+
 </body>
 </html>
