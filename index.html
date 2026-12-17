@@ -9027,6 +9027,9 @@ window.addEventListener('unhandledrejection', (e) => {
 </script>
 <!-- ===== конец DollieLand Speed Optimization V3 ===== -->
 
+
+
+
 </body> <script>). -->
 <style id="sr-required-css">
   .sr-req { color: #C4324A; margin-left: 2px; }
@@ -11679,6 +11682,40 @@ window.addEventListener('unhandledrejection', (e) => {
   fix();
   const tab = document.getElementById('tab-catalog');
   if (tab) new MutationObserver(fix).observe(tab, { childList: true });
+})();
+</script>
+<style id="dl-catalog-fix3">
+  /* Поиск для меня: чуть больше, текст целиком */
+  #tab-catalog .catalog-search-entry { border-radius: 22px; }
+  #tab-catalog .catalog-search-entry .search-entry-top { padding: 15px 14px; gap: 13px; }
+  #tab-catalog .catalog-search-entry .search-entry-icon {
+    flex: 0 0 52px; width: 52px; height: 52px; border-radius: 16px;
+  }
+  #tab-catalog .catalog-search-entry .search-entry-icon .icon { width: 25px; height: 25px; }
+  #tab-catalog .catalog-search-entry .search-entry-title { font-size: 15.5px; }
+  #tab-catalog .catalog-search-entry .search-entry-sub {
+    font-size: 12px; line-height: 1.4; margin-top: 3px;
+    display: block; -webkit-line-clamp: unset; overflow: visible;
+  }
+
+  /* Поиск: placeholder не обрезается */
+  #tab-catalog .dl-catalog-search input { font-size: 14px; text-overflow: clip; }
+  #tab-catalog .dl-catalog-search input::placeholder { font-size: 13.5px; }
+
+  /* Категории: убираем обрезанную тень */
+  #tab-catalog .cat-chip,
+  #tab-catalog .cat-chip.active { box-shadow: none; }
+  #tab-catalog .cat-chips { padding: 2px 0 4px; }
+</style>
+
+<script id="dl-catalog-placeholder-fix">
+(function () {
+  function fix() {
+    const i = document.getElementById('dl-catalog-search');
+    if (i) i.placeholder = 'Найти куклу или персонажа';
+    else setTimeout(fix, 400);
+  }
+  fix();
 })();
 </script>
 </body>
