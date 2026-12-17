@@ -23,8 +23,7 @@
     window.__dlInstallPrompt = e;
   });
 </script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Fraunces:ital,wght@1,500;1,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Fraunces:ital,wght@1,500;1,600&display=swap" media="print" onload="this.media='all'">
 <style>
   :root {
     --bg: #FFF9FB; --surface: #FFFFFF; --surface-soft: #FDF1F5;
@@ -2491,6 +2490,39 @@
   </main>
 
 </div>
+
+<script id="dl-home-snapshot">
+(function () {
+  var tgu = window.Telegram && Telegram.WebApp && Telegram.WebApp.initDataUnsafe && Telegram.WebApp.initDataUnsafe.user;
+  var KEY = 'dl_home_snap_v1_' + (tgu ? tgu.id : 'pwa');
+  var home = document.getElementById('tab-home');
+  var restored = false;
+  try {
+    var m = localStorage.getItem('dollieland_theme_mode');
+    if (m) document.documentElement.dataset.theme = m;
+    var s = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (s && s.html && home && Date.now() - s.at < 14 * 864e5) {
+      home.innerHTML = s.html;
+      restored = true;
+      var p = document.getElementById('preloader');
+      if (p) p.classList.add('hidden');            // сразу показываем экран
+    }
+  } catch (e) {}
+
+  function save() {
+    try {
+      var bal = document.getElementById('dollie-balance-home');
+      var rec = document.getElementById('rec-grid');
+      if (!home || !bal || bal.textContent.trim() === '—') return;   // не сохраняем пустое
+      if (!rec || !rec.children.length) return;
+      localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), html: home.innerHTML }));
+    } catch (e) {}
+  }
+  [6000, 15000, 40000].forEach(function (t) { setTimeout(save, t); });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') save(); });
+  window.addEventListener('pagehide', save);
+})();
+</script>
 
 <nav class="bottom-nav">
   <button class="nav-item active" data-tab="home" onclick="switchTab('home')" aria-label="Главная">
@@ -7463,7 +7495,7 @@ function continueBootstrapAfterConsent() {
 let preloaderSafetyTimer = setTimeout(() => {
   console.warn('DollieLand: сработал аварийный таймер прелоадера');
   hidePreloader();
-}, 5500);
+}, 1500);
 
 async function bootstrap() {
   try {
@@ -7504,7 +7536,6 @@ async function bootstrap() {
     }
 
     await minDelay;
-    await Promise.race([window.__dlBoot, new Promise(r => setTimeout(r, 3500))]);
     clearTimeout(preloaderSafetyTimer);
     preloaderSafetyTimer = null;
 
@@ -8010,52 +8041,6 @@ window.addEventListener('unhandledrejection', (e) => {
   }
 })();
 </script>
-<script id="dl-instant-home">
-(function () {
-  if (!userId) return;
-  const PATHS = {
-    '/api/catalog/recommended': 'rec', '/api/banners': 'ban', '/api/user_orders': 'ord',
-    '/api/fortune/status': 'for', '/api/catalog/new': 'new', '/api/me/notifications': 'not'
-  };
-  const K = k => 'dl_home_v2_' + userId + '_' + k;
-  const served = new Set();
-  const read = k => { try { return JSON.parse(localStorage.getItem(K(k)) || 'null'); } catch (_) { return null; } };
-
-  const orig = apiFetch;
-  apiFetch = async function (path, params, opts) {
-    const key = PATHS[path];
-    if (!key) return orig(path, params, opts);
-    if (!served.has(key)) {                       // первый вызов — мгновенно из сохранённого
-      served.add(key);
-      const c = read(key);
-      if (c && c.ok) {
-        if (key === 'for') c.server_time = new Date().toISOString();
-        return c;
-      }
-    }
-    const d = await orig(path, params, opts);     // остальные вызовы — свежие, и запоминаем
-    if (d && d.ok) { try { localStorage.setItem(K(key), JSON.stringify(d)); } catch (_) {} }
-    return d;
-  };
-
-  function early() {
-    const hasCache = ['rec', 'ban', 'ord'].some(k => read(k));
-    if (!hasCache) return;                        // самый первый запуск — кэша ещё нет
-    try { loadRecommended(); } catch (_) {}
-    try { loadBanners(); } catch (_) {}
-    try { loadOrders(false); } catch (_) {}
-    try { loadFortuneStatus({ silent: true }); } catch (_) {}
-    try { loadNotifications(false); } catch (_) {}
-    let consentOk = false;
-    try { consentOk = localStorage.getItem('dl_consent_ok_' + userId) === '1'; } catch (_) {}
-    if (consentOk) setTimeout(hidePreloader, 60);  // экран сразу, без ожидания сервера
-    setTimeout(() => { try { loadNewArrivals(true); } catch (_) {} }, 1500);   // свежие новинки в фоне
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', early);
-  else early();
-})();
-</script>
-
 <!-- ===== конец блока привязки заказа ===== -->
 
 <!-- ===== DollieLand: Dollies в заявке из каталога ===== -->
