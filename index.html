@@ -10608,17 +10608,10 @@ window.addEventListener('unhandledrejection', (e) => {
   }
 
   function newArrivalsCardHTML() {
-    const list = newArrivals.concat(catalogCache || []);
-    let img = '';
-    for (const x of list) {
-      img = (typeof catalogImages === 'function' ? catalogImages(x) : []).find(u => !/size_chart_/.test(u)) || '';
-      if (img) break;
-    }
-    const src = img && window.dlThumbUrl ? (window.dlThumbUrl(img, 480) || img) : img;
     return `<div class="banner-card na-banner" role="button" tabindex="0" onclick="switchTab('catalog')">
       <div class="na-text"><div class="na-title">Новинки<br>в каталоге</div>
         <span class="na-btn">Смотреть <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></div>
-      ${src ? `<div class="na-img"><img src="${escapeAttr(src)}" alt="" decoding="async"></div>` : ''}</div>`;
+      <div class="na-img"><img src="icons/new-head.png?v=4" alt="" decoding="async"></div></div>`;
   }
 
   function renderCombinedBanners() {
@@ -11995,6 +11988,13 @@ window.addEventListener('unhandledrejection', (e) => {
   .rec-name{margin-top:8px;font-size:12.5px;line-height:14.5px;font-weight:600;min-height:29px}
   .rec-price{margin-top:3px;font-size:17px;line-height:22px}
   .rec-price s{font-size:11px}
+</style>
+<style id="dl-na-final">
+  .na-img{position:absolute;right:6px;top:0;bottom:0;width:46%}
+  .na-img img{
+    position:absolute;inset:0;width:100%;height:100%;
+    object-fit:contain;object-position:center bottom;
+  }
 </style>
 </body>
 </html>
