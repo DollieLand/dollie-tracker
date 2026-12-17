@@ -2294,22 +2294,15 @@
 
     <div class="greeting">
       <h1 id="greeting-title">Привет</h1>
-      <p>Ваши заказы всегда под рукой</p>
+      <p>Ваши заказы всегда под рукой <svg class="icon" style="width:15px;height:15px;vertical-align:-2px"><use href="#icon-heart"/></svg></p>
     </div>
 
     <div id="seasonal-banner-slot"></div>
 
-    <section id="banner-section" hidden>
-      <div class="scroll-row banner-row" id="banner-row"></div>
-      <div class="banner-dots" id="banner-dots" hidden></div>
-    </section>
-
-    <button class="dollie-card" onclick="openDolliesSheet()">
+    <button class="dollie-card dl-club" onclick="openDolliesSheet()">
       <div id="halloween-dollie-pumpkin-slot" aria-hidden="true"></div>
-      <div class="dollie-card-top">
-        <span class="dollie-label">Dollie Club</span>
-        <svg class="icon" data-seasonal-icon="heart"><use href="#icon-heart"/></svg>
-      </div>
+      <img class="dl-club-bow" src="icons/home-bow.png" alt="" decoding="async" onerror="this.remove()">
+      <div class="dollie-card-top"><span class="dollie-label">Dollie Club</span></div>
       <div class="dollie-balance-row">
         <span class="dollie-balance-num" id="dollie-balance-home">—</span>
         <span class="dollie-balance-unit">Dollies</span>
@@ -2318,25 +2311,29 @@
       <div class="dollie-history-link">История <svg class="icon"><use href="#icon-chevron-right"/></svg></div>
     </button>
 
-    <button class="orders-summary-card fortune-entry" onclick="openFortune()">
-      <div class="orders-summary-icon">
-        <svg class="dl-ico" viewBox="0 0 48 48" aria-hidden="true"><use href="#dl-fortune"/></svg>
-        <span class="dot" id="fortune-entry-dot" hidden></span>
-      </div>
-      <div class="orders-summary-text">
-        <span class="fortune-entry-title">Фортуна</span>
-        <span class="fortune-entry-sub" id="fortune-entry-sub">Ежедневный бесплатный подарок</span>
-      </div>
-      <svg class="icon order-chevron"><use href="#icon-chevron-right"/></svg>
-    </button>
+    <div class="home-tiles">
+      <button class="home-tile" onclick="openFortune()">
+        <span class="home-tile-ico"><svg class="dl-ico" viewBox="0 0 48 48" aria-hidden="true"><use href="#dl-fortune"/></svg><span class="dot" id="fortune-entry-dot" hidden></span></span>
+        <span class="home-tile-text"><b>Фортуна</b><span class="fortune-entry-sub" id="fortune-entry-sub">…</span></span>
+        <svg class="icon chev"><use href="#icon-chevron-right"/></svg>
+      </button>
+      <button class="home-tile" id="orders-summary-card" onclick="switchTab('orders')">
+        <span class="home-tile-ico"><svg class="icon" data-seasonal-icon="package"><use href="#icon-package"/></svg></span>
+        <span class="home-tile-text"><b>Мои заказы</b><span id="orders-summary-text">…</span></span>
+        <svg class="icon chev"><use href="#icon-chevron-right"/></svg>
+      </button>
+    </div>
 
-    <button class="orders-summary-card" id="orders-summary-card" onclick="switchTab('orders')">
-      <div class="orders-summary-icon">
-        <svg class="icon" data-seasonal-icon="package"><use href="#icon-package"/></svg>
-      </div>
-      <div class="orders-summary-text" id="orders-summary-text">Загружаем заказы…</div>
-      <svg class="icon order-chevron"><use href="#icon-chevron-right"/></svg>
-    </button>
+    <section id="banner-section" hidden>
+      <div class="scroll-row banner-row" id="banner-row"></div>
+      <div class="banner-dots" id="banner-dots" hidden></div>
+    </section>
+
+    <section id="rec-section" hidden>
+      <div class="home-sec-head"><h2>Рекомендуем</h2>
+        <button type="button" onclick="switchTab('catalog')">Смотреть всё <svg class="icon" style="width:16px;height:16px"><use href="#icon-chevron-right"/></svg></button></div>
+      <div class="rec-grid" id="rec-grid"></div>
+    </section>
   </main>
 
   <main class="tab-screen" id="tab-catalog">
@@ -10609,6 +10606,16 @@ window.addEventListener('unhandledrejection', (e) => {
       </div>`;
   }
 
+  function newArrivalsCardHTML() {
+    const p = current(newArrivals.find(x => catalogImages(current(x))[0]) || newArrivals[0]);
+    const img = catalogImages(p)[0];
+    const src = img && window.dlThumbUrl ? (window.dlThumbUrl(img, 480) || img) : img;
+    return `<div class="banner-card na-banner" role="button" tabindex="0" onclick="switchTab('catalog')">
+      <div class="banner-card-text"><div class="banner-title">Новинки<br>в каталоге</div>
+        <span class="banner-cta">Смотреть <svg class="icon"><use href="#icon-chevron-right"/></svg></span></div>
+      ${src ? `<div class="banner-image-wrap"><img src="${escapeAttr(src)}" alt="" decoding="async"></div>` : ''}</div>`;
+  }
+
   function renderCombinedBanners() {
     const section = document.getElementById('banner-section');
     const row = document.getElementById('banner-row');
@@ -10616,8 +10623,8 @@ window.addEventListener('unhandledrejection', (e) => {
     if (!section || !row || !dots) return;
 
     const regular = (bannersCache || []).map((b, i) => bannerCardHTML(b, i));
-    const arrivals = newArrivals.map(newArrivalBannerHTML);
-    const html = regular.concat(arrivals);
+    const arrivals = newArrivals.length ? [newArrivalsCardHTML()] : [];
+    const html = arrivals.concat(regular);
     combinedSlideCount = html.length;
 
     if (!html.length) {
@@ -11718,5 +11725,142 @@ window.addEventListener('unhandledrejection', (e) => {
   fix();
 })();
 </script>
+<style id="dl-home-ref-css">
+  .brand::after{content:"✦";font-size:.5em;margin-left:5px;vertical-align:super}
+  .greeting h1{font-size:27px;font-weight:800;letter-spacing:-.4px}
+  .greeting p{font-size:14.5px;margin-bottom:16px}
+  .dollie-card.dl-club{position:relative;min-height:176px;padding:22px;border-radius:28px;
+    background:linear-gradient(135deg,var(--surface-soft),color-mix(in srgb,var(--pink) 38%,var(--surface-soft)));
+    border-color:color-mix(in srgb,var(--pink) 50%,transparent);box-shadow:0 10px 28px rgba(231,142,173,.16)}
+  .dl-club-bow{position:absolute;right:-8px;top:50%;transform:translateY(-50%);width:55%;max-width:240px;pointer-events:none}
+  .dl-club .dollie-card-top,.dl-club .dollie-balance-row,.dl-club .dollie-value-rub,.dl-club .dollie-history-link{position:relative;z-index:2}
+  .dl-club .dollie-label{font-size:15px;font-weight:800}
+  .dl-club .dollie-balance-num{font-size:46px;letter-spacing:-1px}
+  .dl-club .dollie-value-rub{font-size:14px}
+  .dl-club .dollie-history-link{margin-top:12px;padding:9px 16px;border-radius:999px;background:var(--surface);box-shadow:var(--shadow-soft);font-size:14px}
+  .home-tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0 14px}
+  .home-tile{display:flex;align-items:center;gap:9px;padding:12px 10px;min-width:0;text-align:left;color:var(--text);
+    background:var(--surface);border:1px solid var(--border);border-radius:20px;box-shadow:var(--shadow-soft)}
+  .home-tile:active{transform:scale(.98)}
+  .home-tile-ico{position:relative;flex:none;width:44px;height:44px;border-radius:50%;background:var(--pink-soft);color:var(--pink-accent);display:flex;align-items:center;justify-content:center}
+  .home-tile-ico .dl-ico{width:34px;height:34px}
+  .home-tile-ico .dot{position:absolute;top:0;right:0;width:9px;height:9px;border-radius:50%;background:var(--pink-accent);border:2px solid var(--surface)}
+  .home-tile-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .home-tile-text b{font-size:15px;font-weight:800}
+  .home-tile-text span{font-size:12.5px;font-weight:600;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .home-tile-text .fortune-entry-sub.ready{color:var(--pink-accent)}
+  .home-tile .chev{width:16px;height:16px;color:var(--text-secondary);flex:none}
+  #banner-row .banner-card{min-height:156px;border:0;border-radius:26px;position:relative;
+    background:linear-gradient(115deg,var(--pink-soft) 30%,color-mix(in srgb,var(--pink) 55%,var(--pink-soft)))}
+  #banner-row .banner-card-text{position:relative;z-index:2;flex:0 0 58%;padding:20px 6px 20px 22px;justify-content:center;gap:14px}
+  #banner-row .banner-eyebrow,#banner-row .banner-subtitle{display:none}
+  #banner-row .banner-title{font-size:25px;line-height:1.15;margin:0;letter-spacing:-.3px}
+  #banner-row .banner-cta{align-self:flex-start;margin:0;padding:10px 18px;border-radius:999px;background:var(--surface);box-shadow:var(--shadow-soft);font-size:14px}
+  #banner-row .banner-image-wrap{position:absolute;right:0;top:0;bottom:0;width:56%;background:none}
+  #banner-row .banner-image-wrap img{object-fit:cover;object-position:center top;
+    -webkit-mask-image:linear-gradient(to right,transparent,#000 38%);mask-image:linear-gradient(to right,transparent,#000 38%)}
+  #banner-row .banner-card.banner-full{min-height:0;aspect-ratio:3/1;background:none;padding:0}
+  .banner-full img{width:100%;height:100%;object-fit:cover;display:block;border-radius:26px}
+  .home-sec-head{display:flex;align-items:center;justify-content:space-between;margin:16px 2px 12px}
+  .home-sec-head h2{font-size:22px;font-weight:800;letter-spacing:-.3px}
+  .home-sec-head button{display:inline-flex;align-items:center;gap:2px;font-size:14px;font-weight:700;color:var(--pink-accent)}
+  .rec-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .rec-card{position:relative;min-width:0;text-align:left;color:var(--text);padding:10px 12px 14px;
+    background:var(--surface);border:1px solid var(--border);border-radius:22px;box-shadow:var(--shadow-soft)}
+  .rec-card:active{transform:scale(.98)}
+  .rec-img{aspect-ratio:1/1.05;display:flex;align-items:center;justify-content:center}
+  .rec-img img{max-width:100%;max-height:100%;object-fit:contain}
+  .rec-heart{position:absolute;top:10px;right:10px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;color:var(--pink-accent)}
+  .rec-heart .icon{width:24px;height:24px}
+  .rec-name{margin-top:8px;font-size:14.5px;font-weight:600;line-height:1.3;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .rec-price{margin-top:4px;font-size:20px;font-weight:800;color:var(--pink-accent);font-variant-numeric:tabular-nums}
+  .rec-price s{margin-left:6px;font-size:12px;font-weight:600;color:var(--text-secondary)}
+</style>
+<script id="dl-home-ref-js">
+(function () {
+  const g = document.getElementById('greeting-title');
+  if (g && typeof user !== 'undefined' && user && user.first_name) g.textContent = `Привет, ${user.first_name}!`;
+
+  const hs = document.getElementById('homescreen-card'), tiles = document.querySelector('.home-tiles');
+  if (hs && tiles) tiles.insertAdjacentElement('afterend', hs);
+
+  const rfe = window.renderFortuneEntry;
+  if (typeof rfe === 'function') {
+    window.renderFortuneEntry = function () {
+      rfe.apply(this, arguments);
+      const el = document.getElementById('fortune-entry-sub');
+      const st = typeof fortuneStatus !== 'undefined' ? fortuneStatus : null;
+      const n = Number(st?.available_attempts || 0);
+      if (el && st?.enabled && n > 0) el.textContent = `${n} ${pluralize(n, 'попытка', 'попытки', 'попыток')}`;
+    };
+  }
+  const rol = window.renderOrdersList;
+  if (typeof rol === 'function') {
+    window.renderOrdersList = function () {
+      rol.apply(this, arguments);
+      const el = document.getElementById('orders-summary-text');
+      if (!el) return;
+      const cache = typeof ordersCache !== 'undefined' ? ordersCache : [];
+      if (!cache.length) { el.textContent = 'Нет заказов'; return; }
+      const a = cache.filter(o => matchStep(o.status) < STATUS_STEPS.length - 1).length;
+      el.textContent = a ? `${a} ${pluralize(a, 'активный', 'активных', 'активных')}` : 'Все получены';
+    };
+  }
+
+  const bch = window.bannerCardHTML;
+  if (typeof bch === 'function') {
+    window.bannerCardHTML = function (b, i) {
+      if (b.image_url && !String(b.title || '').trim())
+        return `<div class="banner-card banner-full" ${b.link ? `onclick="openBannerLink(${i})"` : ''}><img src="${escapeAttr(b.image_url)}" alt="" loading="lazy" decoding="async"></div>`;
+      return bch(b, i);
+    };
+  }
+  const obl = window.openBannerLink;
+  if (typeof obl === 'function') {
+    window.openBannerLink = function (i) {
+      if (bannersCache[i]?.link === 'app:catalog') { hapticImpact('light'); switchTab('catalog'); return; }
+      return obl(i);
+    };
+  }
+
+  function recCard(p) {
+    const img = catalogImages(p)[0];
+    const src = img && window.dlThumbUrl ? (window.dlThumbUrl(img, 480) || img) : img;
+    const sale = Number(p.discount_percent) > 0 && Number(p.old_price) > Number(p.price);
+    return `<div class="rec-card" role="button" tabindex="0" onclick="openRecommended('${escapeAttr(String(p.id))}')">
+      <span class="rec-heart" onclick="event.stopPropagation();comingSoon('Избранное')"><svg class="icon"><use href="#icon-heart"/></svg></span>
+      <div class="rec-img">${src ? `<img src="${escapeAttr(src)}" alt="" loading="lazy" decoding="async">` : ''}</div>
+      <div class="rec-name">${escapeHtml(p.name)}</div>
+      <div class="rec-price">${escapeHtml(formatRub(p.price))}${sale ? `<s>${escapeHtml(formatRub(p.old_price))}</s>` : ''}</div>
+    </div>`;
+  }
+  let recItems = [];
+  window.openRecommended = function (id) {
+    if (!catalogCache.some(x => String(x.id) === String(id))) {
+      const p = recItems.find(x => String(x.id) === String(id)); if (p) catalogCache.push(p);
+    }
+    openCatalogProduct(id);
+  };
+  window.loadRecommended = async function () {
+    if (!userId) return;
+    try {
+      const d = await apiFetch('/api/catalog/recommended', {}, { timeoutMs: 10000, retries: 1 });
+      if (!d?.ok) return;
+      recItems = d.products || [];
+      const grid = document.getElementById('rec-grid');
+      const section = document.getElementById('rec-section');
+      if (grid && section) {
+        grid.innerHTML = recItems.map(recCard).join('');
+        section.hidden = !recItems.length;
+      }
+    } catch (_) {}
+  };
+  const lad = window.loadAppData;
+  if (typeof lad === 'function') {
+    window.loadAppData = function () { window.loadRecommended(); return lad.apply(this, arguments); };
+  }
+})();
+</script>
+
 </body>
 </html>
