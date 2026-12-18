@@ -36,7 +36,7 @@ try {
     window.__dlInstallPrompt = e;
   });
 </script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Fraunces:ital,wght@1,500;1,600&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Fraunces:ital,wght@1,500;1,600&display=optional" media="print" onload="this.media='all'">
 <style>
   :root {
     --bg: #FCEFF5; --surface: #FFFFFF; --surface-soft: #FDF1F5;
@@ -115,15 +115,20 @@ try {
     transition: opacity 0.45s ease, visibility 0.45s ease;
   }
   #preloader.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+  #preloader { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  #preloader:not(.hidden) { transition: none; }
+  #preloader.hidden *, #preloader.hidden ::before, #preloader.hidden ::after { animation-play-state: paused; }
   .preloader-logo {
-    font-family: 'Fraunces', serif; font-style: italic; font-weight: 600;
-    font-size: 34px; color: var(--pink-accent); letter-spacing: 0.5px;
-    animation: preloader-pulse 1.6s ease-in-out infinite;
+    font: italic 600 34px/44px Georgia, 'Times New Roman', serif;
+    height: 44px; flex: none; white-space: nowrap;
+    color: var(--pink-accent); letter-spacing: .5px;
   }
   @keyframes preloader-pulse {
-    0%, 100% { opacity: 0.5; transform: scale(0.97); }
-    50% { opacity: 1; transform: scale(1); }
+    0%, 100% { opacity: .6; }
+    50% { opacity: 1; }
   }
+  #boot-skip { position: absolute; top: calc(50% + 128px); color: var(--pink-accent); padding: 12px; }
+  #boot-skip[hidden] { display: none; }
   .preloader-spinner { width: 44px; height: 44px; position: relative; }
   .preloader-spinner::before, .preloader-spinner::after {
     content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2.5px solid transparent;
@@ -137,6 +142,7 @@ try {
     animation: spin 1.5s linear infinite reverse;
   }
   .preloader-text {
+    font-family: system-ui, sans-serif; line-height: 20px;
     font-size: 13px; color: var(--text-secondary); font-weight: 600;
     letter-spacing: 0.3px;
     animation: preloader-pulse 2s ease-in-out infinite;
@@ -1303,14 +1309,12 @@ try {
   .fortune-stage::after { width: 120px; height: 120px; bottom: -50px; left: -40px; opacity: .07; }
 
   /* FortuneWheel: 4 слоя одного размера — обод (статичный), ротор, центр-кнопка, указатель */
-  .fw { position: relative; width: min(318px, 82vw); aspect-ratio: 1; margin: 2px auto 20px; }
+  .fw { position: relative; width: min(318px, 100%); aspect-ratio: 1; isolation: isolate; margin: 2px auto 20px; }
   .fw-layer { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-  .fw-rotor { transform: rotate(0deg); will-change: transform; }
+  .fw-rotor { transform-origin: 50% 50%; transform-box: border-box; pointer-events: none; }
+  .fw-rotor > svg { width: 100%; height: 100%; display: block; }
+  .fw.spinning .fw-rotor { will-change: transform; }
   .fw-rotor text { font-family: 'Manrope', sans-serif; font-weight: 800; }
-  .fw-bulb { transition: opacity .2s ease; }
-  .fw.spinning .fw-bulb.odd { animation: fw-blink .42s steps(2, jump-none) infinite; }
-  .fw.spinning .fw-bulb.even { animation: fw-blink .42s steps(2, jump-none) infinite reverse; }
-  @keyframes fw-blink { from { opacity: 1; } to { opacity: .25; } }
   .fw-center {
     position: absolute; left: 50%; top: 50%; width: 27%; aspect-ratio: 1; transform: translate(-50%, -50%);
     border-radius: 50%; padding: 0; z-index: 3; transition: transform .15s ease, filter .2s ease;
@@ -1322,9 +1326,6 @@ try {
   @keyframes fw-breathe { 0%, 100% { filter: drop-shadow(0 0 0 rgba(231,142,173,0)); } 50% { filter: drop-shadow(0 0 10px rgba(231,142,173,.55)); } }
   .fw-pointer { position: absolute; left: 50%; top: -4.5%; width: 12.5%; transform: translateX(-50%); transform-origin: 50% 30%; z-index: 4;
     filter: drop-shadow(0 4px 6px rgba(180,88,124,.35)); }
-  .fw.spinning .fw-pointer { animation: fw-tick .16s ease-in-out infinite alternate; }
-  @keyframes fw-tick { from { transform: translateX(-50%) rotate(-7deg); } to { transform: translateX(-50%) rotate(5deg); } }
-
   .fortune-spin-btn { margin-top: 2px; min-height: 52px; font-size: 15px; letter-spacing: .3px; }
   .fortune-spin-btn .icon { width: 19px; height: 19px; }
   .fortune-spin-btn:disabled { background: var(--surface-soft); color: var(--text-secondary); box-shadow: none; border: 1px solid var(--border); opacity: 1; }
@@ -2045,6 +2046,7 @@ try {
     <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 20.5c-.3 0-.6-.1-.8-.3C7.6 17.3 3 13.6 3 9.3 3 6.4 5.2 4 8 4c1.7 0 3.2.9 4 2.3C12.8 4.9 14.3 4 16 4c2.8 0 5 2.4 5 5.3 0 4.3-4.6 8-8.2 10.9-.2.2-.5.3-.8.3z"/></svg>
   </div>
   <div class="preloader-text">Открываем DollieLand…</div>
+  <button type="button" id="boot-skip" hidden>Открыть уже загруженное</button>
 </div>
 
 <div class="consent-gate" id="consent-gate" role="dialog" aria-modal="true" aria-label="Согласие с условиями использования">
@@ -3024,9 +3026,9 @@ function syncMyTelegramProfile() {
   apiPost('/api/me/profile', {}).catch(() => {});
 }
 
-function hapticImpact(style) { tg?.HapticFeedback?.impactOccurred(style || 'light'); }
-function hapticSelection() { tg?.HapticFeedback?.selectionChanged(); }
-function hapticNotification(type) { tg?.HapticFeedback?.notificationOccurred(type || 'success'); }
+function hapticImpact(style) { try { tg?.HapticFeedback?.impactOccurred?.(style || 'light'); } catch (_) {} }
+function hapticSelection() { try { tg?.HapticFeedback?.selectionChanged?.(); } catch (_) {} }
+function hapticNotification(type) { try { tg?.HapticFeedback?.notificationOccurred?.(type || 'success'); } catch (_) {} }
 
 /* Escaping */
 function escapeHtml(str) {
@@ -3375,10 +3377,16 @@ function switchTab(name) {
   document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
   window.scrollTo({top: 0, left: 0, behavior: 'instant'});
   hapticSelection();
-  if (name === 'reviews') loadReviews(false, { silentIfSame: true });
+  if (name === 'reviews' && (reviewsLoadedSort !== reviewSort || Date.now() - reviewsSyncedAt > 15000)) loadReviews(false, { silentIfSame: true });
   if (name === 'orders' && (!ordersLoaded || Date.now() - lastOrdersSync > 30000)) loadOrders(false);
   if (name === 'catalog') loadCatalog(false);
-  if (name === 'fortune') { renderFortune(); loadFortuneStatus(); }
+  if (name === 'fortune') {
+    renderFortune();
+    if (!fortuneStatus || Date.now() - fortuneSyncedAt > 15000 ||
+        (fortuneStatus.next_spin_at && new Date(fortuneStatus.next_spin_at).getTime() <= fortuneNow())) {
+      loadFortuneStatus();
+    }
+  }
   if (name === 'search') { if (!searchCurrent && !searchFormType) renderSearchHome(); else if (searchCurrent) renderSearchDetail(); }
   syncBackButton();
 }
@@ -4867,6 +4875,7 @@ let reviewsLoadInflight = false;
 let reviewsRevision = 0;
 let reviewsPendingSort = '';
 let reviewsLoadedSort = '';
+let reviewsSyncedAt = 0;
 async function loadReviews(isManual = false, opts = {}) {
   const { silentIfSame = false } = opts;
   if (reviewsLoadInflight && reviewsPendingSort === reviewSort && !isManual && !opts.force) return;
@@ -4894,6 +4903,7 @@ async function loadReviews(isManual = false, opts = {}) {
     if (!publicData?.ok || !validList(publicData.reviews) || !mineData?.ok ||
         !validList(mineData.reviews) || !eligibleData?.ok || !validList(eligibleData.orders)) throw new Error('reviews');
     reviewsLoadedSort = reviewSort;
+    reviewsSyncedAt = Date.now();
 
     const newFingerprint = computeReviewsFingerprint(publicData, mineData, eligibleData);
     const sortChanged = (publicData.sort || 'newest') !== reviewSort;
@@ -5742,7 +5752,11 @@ async function checkReviewPrompt() {
   try {
     const data = await apiFetch('/api/me/review_prompt', {}, {timeoutMs: 8000, retries: 0});
     if (data?.ok && data.show && data.order) {
-      setTimeout(() => openReviewPrompt({...data.order, reward: Number(data.reward || 10)}), 400);
+      await bootTask;
+      setTimeout(() => {
+        if (isFortuneScreenOpen() || lightboxOpen || document.querySelector('#order-page.open, .bottom-sheet.open')) return;
+        openReviewPrompt({...data.order, reward: Number(data.reward || 10)});
+      }, 400);
     }
   } catch (e) {
   } finally {
@@ -6213,80 +6227,17 @@ const SecretDollIcon = cls => DLIcon('dl-secret-doll', cls);
 const FortuneIcon    = cls => DLIcon('dl-fortune', cls);
 const RewardIcon     = (key, cls) => DLIcon(DL_REWARD_ICON[key] || 'dl-coin', cls);
 
-function FortunePointer() {
-  return `<svg class="fw-pointer" viewBox="0 0 40 52" aria-hidden="true">
-    <path d="M20 50C15 39 6 31 6 20a14 14 0 0 1 28 0c0 11-9 19-14 30z" fill="url(#dlg-pointer)" stroke="#FFFFFF" stroke-width="2.6" stroke-linejoin="round"/>
-    <circle cx="20" cy="20" r="5.6" fill="#FFFFFF"/>
-    <path d="M12.5 15.5a8.5 8.5 0 0 1 4.5-4.4" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-opacity=".7"/>
-  </svg>`;
-}
-function FortuneCenter(enabled) {
-  return `<button type="button" class="fw-center" id="fw-center" ${enabled ? '' : 'disabled'} onclick="spinFortune()" aria-label="Крутить">
-    <svg viewBox="0 0 100 100" aria-hidden="true">
-      <circle cx="50" cy="50" r="48" fill="#FFFFFF" filter="url(#dlf-soft)"/>
-      <circle cx="50" cy="50" r="41" fill="url(#dlg-center)"/>
-      <circle cx="50" cy="50" r="35" fill="none" stroke="#FFFFFF" stroke-opacity=".55" stroke-width="1.4" stroke-dasharray="2 4"/>
-      <path d="M22 41a29 29 0 0 1 17-17" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-opacity=".5"/>
-      <text x="50" y="52" font-family="Fraunces, Georgia, serif" font-style="italic" font-weight="600" font-size="42" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">D</text>
-    </svg>
-  </button>`;
-}
-
 /* Порядок секторов по часовой стрелке от указателя */
 const FORTUNE_WHEEL_ORDER = ['dollies_1', 'dollies_100', 'dollies_2', 'secret_doll', 'dollies_5', 'dollies_500'];
 const FORTUNE_SEG = 360 / FORTUNE_WHEEL_ORDER.length;
-const FORTUNE_SECTOR_STYLE = {
-  dollies_1:   { fill: 'url(#dlg-seg-a)',    caption: '1',      color: '#B9577B', size: 64 },
-  dollies_2:   { fill: 'url(#dlg-seg-a)',    caption: '2',      color: '#B9577B', size: 66 },
-  dollies_5:   { fill: 'url(#dlg-seg-a)',    caption: '',       color: '#B9577B', size: 70 },
-  dollies_100: { fill: 'url(#dlg-seg-b)',    caption: '',       color: '#B9577B', size: 74 },
-  dollies_500: { fill: 'url(#dlg-seg-gold)', caption: '',       color: '#8F5F14', size: 80 },
-  secret_doll: { fill: 'url(#dlg-seg-doll)', caption: 'Secret', color: '#7A3F62', size: 74 },
-};
-
-function FortuneWheel(enabled) {
-  const C = 200, R = 176;
-  const p = (deg, r) => { const a = (deg - 90) * Math.PI / 180; return [(C + r * Math.cos(a)).toFixed(2), (C + r * Math.sin(a)).toFixed(2)]; };
-  const bulbs = Array.from({ length: 24 }, (_, i) => {
-    const [x, y] = p(i * 15 + 7.5, 189);
-    return `<circle class="fw-bulb ${i % 2 ? 'odd' : 'even'}" cx="${x}" cy="${y}" r="3.7" fill="${i % 2 ? '#FFF3D6' : '#FFFFFF'}" stroke="#FFFFFF" stroke-opacity=".6" stroke-width="1"/>`;
-  }).join('');
-  const sectors = FORTUNE_WHEEL_ORDER.map((key, i) => {
-    const st = FORTUNE_SECTOR_STYLE[key];
-    const a0 = i * FORTUNE_SEG, a1 = a0 + FORTUNE_SEG, mid = a0 + FORTUNE_SEG / 2;
-    const [x0, y0] = p(a0, R), [x1, y1] = p(a1, R);
-    return `
-      <path d="M${C} ${C}L${x0} ${y0}A${R} ${R} 0 0 1 ${x1} ${y1}Z" fill="${st.fill}"/>
-      <g transform="rotate(${mid} ${C} ${C})">
-        <use href="#${DL_REWARD_ICON[key]}" x="${C - st.size / 2}" y="${C - 118 - st.size / 2}" width="${st.size}" height="${st.size}"/>
-        ${st.caption ? `<text x="${C}" y="${C - 72}" font-size="${st.caption.length > 3 ? 12 : 14}" fill="${st.color}" text-anchor="middle" dominant-baseline="central" letter-spacing=".4">${st.caption}</text>` : ''}
-      </g>`;
-  }).join('');
-  const spokes = FORTUNE_WHEEL_ORDER.map((_, i) => { const [x, y] = p(i * FORTUNE_SEG, R); return `<line x1="${C}" y1="${C}" x2="${x}" y2="${y}" stroke="#FFFFFF" stroke-width="3"/>`; }).join('');
-  return `
-    <div class="fw" id="fortune-wheel-wrap">
-      <svg class="fw-layer" viewBox="0 0 400 400" aria-hidden="true">
-        <circle cx="${C}" cy="${C}" r="197" fill="url(#dlg-rim)" filter="url(#dlf-soft)"/>
-        <circle cx="${C}" cy="${C}" r="182" fill="none" stroke="#FFFFFF" stroke-opacity=".55" stroke-width="1.5"/>
-        ${bulbs}
-        <circle cx="${C}" cy="${C}" r="${R + 2}" fill="#FFFFFF"/>
-      </svg>
-      <svg class="fw-layer fw-rotor" id="fortune-wheel" viewBox="0 0 400 400" style="transform:rotate(${fortuneWheelRotation}deg)" aria-label="Колесо Фортуны" role="img">
-        ${sectors}
-        ${spokes}
-        <circle cx="${C}" cy="${C}" r="${R}" fill="none" stroke="#FFFFFF" stroke-width="2.5"/>
-        <circle cx="${C}" cy="${C}" r="58" fill="#FFFFFF" fill-opacity=".55"/>
-      </svg>
-      ${FortuneCenter(enabled)}
-      ${FortunePointer()}
-    </div>`;
-}
 
 /* ---------- Состояние ---------- */
 let fortuneStatus = null;
 let fortuneReturnTab = 'home';
-let fortuneWheelRotation = 0;
+let fortuneWheelRotation = 360 - FORTUNE_SEG / 2;
 let fortuneSpinInFlight = false;
+let fortuneRevision = 0;
+let fortuneSyncedAt = 0;
 let fortuneCountdownTimer = null;
 let fortuneClockOffset = 0;   // серверное время − локальное: отсчёт идёт по часам сервера
 
@@ -6360,7 +6311,7 @@ function renderFortuneEntry() {
 
 function renderFortune() {
   const box = document.getElementById('fortune-content');
-  if (!box) return;
+  if (!box || fortuneSpinInFlight) return;
   clearInterval(fortuneCountdownTimer);
   const st = fortuneStatus;
   if (!st) return;
@@ -6384,10 +6335,26 @@ function renderFortune() {
       <div class="fortune-prize ${key === 'dollies_500' || key === 'secret_doll' ? 'rare' : ''}">
         ${RewardIcon(key)}<div class="t">${escapeHtml(fortuneRewardInfo(key).label)}</div>
       </div>`).join('');
-  box.innerHTML = `
+  const theme = document.documentElement.dataset.seasonalTheme || 'pink';
+  const actions = box.querySelector('.fortune-actions');
+  if (actions && box.dataset.wheelTheme === theme) {
+    // Не заменяем колесо и кнопку, пока пользователь нажимает на них.
+    if (actions._markup !== action || actions.querySelector('#fortune-spin-btn:disabled')) {
+      actions.innerHTML = action;
+      actions._markup = action;
+    }
+    box.querySelector('#fw-center').disabled = !st.available;
+    const list = box.querySelector('.fortune-prizes');
+    if (list && list._labels !== prizes) {
+      list.innerHTML = prizes;
+      list._labels = prizes;
+    }
+  } else {
+    box.dataset.wheelTheme = theme;
+    box.innerHTML = `
     <div class="fortune-stage">
       ${FortuneWheel(st.available)}
-      ${action}
+      <div class="fortune-actions">${action}</div>
     </div>
     <div class="dollie-section" style="margin-top:20px">
       <div class="dollie-section-title">Награды</div>
@@ -6396,7 +6363,10 @@ function renderFortune() {
     <div class="fortune-rules-link">
       <button type="button" class="text-link" onclick="openFortuneRules()">Правила акции и вероятности <svg class="icon"><use href="#icon-chevron-right"/></svg></button>
     </div>`;
-  if (!st.available && st.next_spin_at) {
+    box.querySelector('.fortune-actions')._markup = action;
+    box.querySelector('.fortune-prizes')._labels = prizes;
+  }
+  if (isFortuneScreenOpen() && !st.available && st.next_spin_at) {
     fortuneCountdownTimer = setInterval(() => {
       const el = document.getElementById('fortune-countdown');
       if (!el || !isFortuneScreenOpen()) { clearInterval(fortuneCountdownTimer); return; }
@@ -6406,41 +6376,42 @@ function renderFortune() {
   }
 }
 
-let fortuneStatusInflight = false;
+let fortuneStatusInflight = null;
 async function loadFortuneStatus(opts) {
   const { silent = false, offer = false } = opts || {};
-  if (fortuneSpinInFlight || fortuneStatusInflight) return;
+  const revision = fortuneRevision;
+  if (fortuneSpinInFlight || fortuneStatusInflight === revision) return;
   const box = document.getElementById('fortune-content');
   if (!userId) {
     if (box && !silent) box.innerHTML = `<div class="empty-state"><h3>Откройте приложение из Telegram</h3></div>`;
     return;
   }
-  fortuneStatusInflight = true;
+  fortuneStatusInflight = revision;
   if (!fortuneStatus && box && !silent) box.innerHTML = skeletonOrdersHTML(2);
   try {
     const data = await apiFetch('/api/fortune/status', {}, { timeoutMs: 10000, retries: 1 });
+    if (revision !== fortuneRevision || fortuneSpinInFlight) return;
     if (!data?.ok) throw new Error('fortune');
+    fortuneSyncedAt = Date.now();
     if (data.server_time) syncFortuneClock(data.server_time);
+    if (!fortuneStatus && data.last_reward) {
+      const index = FORTUNE_WHEEL_ORDER.indexOf(fortuneRewardKey(data.last_reward));
+      if (index >= 0) fortuneWheelRotation = 360 - (index + .5) * FORTUNE_SEG;
+    }
     fortuneStatus = { ...data, available_attempts: Number(data.available_attempts ?? ((data.free_spin_available ? 1 : 0) + Number(data.bonus_attempts || data.bonus_spins || 0))), bonus_spins: Number(data.bonus_spins ?? data.bonus_attempts ?? 0) };
     renderFortuneEntry();
     if (isFortuneScreenOpen()) renderFortune();
     if (offer) setTimeout(() => maybeOfferFortune(), 1400);
   } catch (e) {
-    if (box && !silent && !fortuneStatus) {
+    if (revision === fortuneRevision && box && !silent && !fortuneStatus) {
       box.innerHTML = `<div class="empty-state"><h3>Не удалось загрузить Фортуну</h3><p>Проверьте соединение и попробуйте ещё раз.</p><button class="btn btn-primary" onclick="loadFortuneStatus()">Повторить</button></div>`;
     }
   } finally {
-    fortuneStatusInflight = false;
+    if (fortuneStatusInflight === revision) fortuneStatusInflight = null;
   }
 }
 
 /* ---------- Вращение ---------- */
-function setFortuneWheel(deg, transition) {
-  const el = document.getElementById('fortune-wheel');
-  if (!el) return;
-  el.style.transition = transition;
-  el.style.transform = `rotate(${deg}deg)`;
-}
 const fortuneSleep = ms => new Promise(r => setTimeout(r, ms));
 
 const FORTUNE_ERRORS = {
@@ -6453,81 +6424,160 @@ const FORTUNE_ERRORS = {
   internal_error: 'Что-то пошло не так. Попробуйте ещё раз',
 };
 
-async function spinFortune() {
-  if (fortuneSpinInFlight || !fortuneStatus?.available) return;
-  fortuneSpinInFlight = true;
-  const btn = document.getElementById('fortune-spin-btn');
-  const center = document.getElementById('fw-center');
-  const wrap = document.getElementById('fortune-wheel-wrap');
-  if (btn) { btn.disabled = true; btn.innerHTML = '<svg class="icon"><use href="#icon-fortune"/></svg> Крутим…'; }
-  if (center) center.disabled = true;
-  wrap?.classList.add('spinning');
-  hapticImpact('medium');
-
-  const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  // 1) Пока ждём сервер — колесо только разгоняется. Результат ещё неизвестен.
-  let waiting = true, stepEnd = Date.now() + 900, spinTimer = null;
-  fortuneWheelRotation += 360;
-  setFortuneWheel(fortuneWheelRotation, 'transform 0.9s cubic-bezier(.5,0,1,1)');
-  const keepSpinning = () => {
-    if (!waiting) return;
-    fortuneWheelRotation += 360;
-    setFortuneWheel(fortuneWheelRotation, 'transform 0.45s linear');
-    stepEnd = Date.now() + 450;
-    spinTimer = setTimeout(keepSpinning, 450);
-  };
-  spinTimer = setTimeout(keepSpinning, 900);
-
-  let res;
-  try { res = await apiPost('/api/fortune/spin', {}); }   // тело пустое: всё решает сервер
-  catch (e) { res = { ok: false, error: 'network' }; }
-  waiting = false;
-  clearTimeout(spinTimer);
-  await fortuneSleep(Math.max(0, stepEnd - Date.now()));
-
-  if (!res?.ok || !res.reward) {
-    fortuneWheelRotation += 40;
-    setFortuneWheel(fortuneWheelRotation, 'transform 0.9s cubic-bezier(.1,.7,.2,1)');
-    wrap?.classList.remove('spinning');
-    hapticNotification('error');
-    showToast(res?.error === 'network' ? 'Нет соединения. Попробуйте ещё раз' : (FORTUNE_ERRORS[res?.error] || FORTUNE_ERRORS.internal_error));
-    fortuneSpinInFlight = false;
-    await loadFortuneStatus();
-    if (fortuneStatus?.available) renderFortune();
-    return;
+/* Если ответ не дошёл (таймаут/обрыв), но сервер мог успеть выдать приз — проверяем статус */
+async function recoverSpin(attemptsBefore) {
+  for (let i = 0; i < 4; i++) {
+    await fortuneSleep(1200);
+    try {
+      const d = await apiFetch('/api/fortune/status', {}, { timeoutMs: 8000, retries: 0 });
+      if (d?.ok && d.last_reward && d.available_attempts != null && Number(d.available_attempts) < attemptsBefore) {
+        return {
+          ok: true, recovered: true, reward: d.last_reward,
+          available_attempts: d.available_attempts, bonus_attempts: d.bonus_attempts,
+          bonus_spins: d.bonus_spins, next_spin_at: d.next_spin_at, server_time: d.server_time,
+        };
+      }
+    } catch (_) {}
   }
-  if (res.server_time) syncFortuneClock(res.server_time);
-
-  // 2) Сервер вернул награду — докручиваем колесо ровно до её сектора.
-  const key = fortuneRewardKey(res.reward);
-  const idx = Math.max(0, FORTUNE_WHEEL_ORDER.indexOf(key));
-  const target = (360 - (idx * FORTUNE_SEG + FORTUNE_SEG / 2)) % 360;
-  const jitter = (Math.random() - 0.5) * FORTUNE_SEG * 0.55;   // косметика внутри того же сектора
-  const current = ((fortuneWheelRotation % 360) + 360) % 360;
-  const delta = (((target + jitter - current) % 360) + 360) % 360;
-  fortuneWheelRotation += 360 * 4 + delta;
-  const duration = reduced ? 300 : 4400;
-  setFortuneWheel(fortuneWheelRotation, `transform ${duration}ms cubic-bezier(.12,.67,.15,1)`);
-  await fortuneSleep(duration + 250);
-  wrap?.classList.remove('spinning');
-
-  // 3) Фактическая награда; баланс — из ответа сервера.
-  fortuneStatus = { ...fortuneStatus, available: Number(res.available_attempts ?? res.bonus_attempts ?? 0) > 0, available_attempts: Number(res.available_attempts ?? res.bonus_attempts ?? 0), bonus_spins: Number(res.bonus_spins ?? res.bonus_attempts ?? 0), next_spin_at: res.next_spin_at, last_reward: res.reward, last_spin_at: new Date(fortuneNow()).toISOString() };
-  if (res.reward.type === 'dollies' && typeof res.balance === 'number') {
-    loyaltyBalance = res.balance;
-    updateLoyaltyBalanceUI();
-  }
-  fortuneSpinInFlight = false;
-  renderFortune();
-  renderFortuneEntry();
-  openFortuneResult(res);
-  hapticNotification('success');
-  loadLoyalty();
-  loadNotifications(false);
-  if (dollieHistoryLoadedOnce) loadLoyaltyHistory(true);
+  return null;
 }
 
-/* ---------- Окна ---------- */
+function createWheelMotion(el) {
+  const norm = a => ((a % 360) + 360) % 360;
+  const rotate = a => `rotate(${a}deg)`;
+  const start = norm(fortuneWheelRotation);
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  const ramp = 800, speed = .54, cruise = 120000;
+  const launched = performance.now();
+  let animation = null, frame = 0, brakeAt = Infinity, stopAt = Infinity, finishAngle = start;
+  const linear = t => start + (t - ramp / 2) * speed;
+
+  // Одна шкала времени. В точках соединения совпадают и угол, и скорость.
+  function frames(end) {
+    const points = [
+      { transform: rotate(start), offset: 0, easing: 'cubic-bezier(.333333,0,.666667,.333333)' },
+      { transform: rotate(linear(ramp)), offset: ramp / end }
+    ];
+    if (brakeAt < end) {
+      points.push({ transform: rotate(linear(brakeAt)), offset: brakeAt / end,
+                    easing: 'cubic-bezier(.333333,.666667,.666667,1)' });
+    }
+    points.push({ transform: rotate(brakeAt < end ? finishAngle : linear(end)), offset: 1 });
+    return points;
+  }
+  function draw(now) {
+    const t = Math.max(0, now - launched);
+    const angle = t < ramp ? start + speed * t * t / (2 * ramp)
+      : t < brakeAt ? linear(t)
+      : finishAngle - speed * Math.max(0, stopAt - t) ** 2 / (2 * (stopAt - brakeAt));
+    el.style.transform = rotate(angle);
+    if (t < stopAt) frame = requestAnimationFrame(draw);
+  }
+  if (!reduced) {
+    if (el.animate && window.KeyframeEffect?.prototype.setKeyframes && window.KeyframeEffect.prototype.updateTiming) {
+      try { animation = el.animate(frames(cruise), { duration: cruise, fill: 'forwards' }); } catch (_) {}
+    }
+    if (!animation) frame = requestAnimationFrame(draw);
+  }
+  return {
+    async land(target) {
+      if (reduced) return;
+      const t = animation ? Number(animation.currentTime || 0) : performance.now() - launched;
+      brakeAt = Math.max(1350, t + 80);
+      const from = linear(brakeAt);
+      const distance = 540 + norm(target - from - 540);
+      finishAngle = from + distance;
+      stopAt = brakeAt + 2 * distance / speed;
+      if (animation) {
+        try {
+          animation.effect.setKeyframes(frames(stopAt));
+          animation.effect.updateTiming({ duration: stopAt });
+        } catch (_) {
+          animation.cancel();
+          animation = null;
+          frame = requestAnimationFrame(draw);
+        }
+      }
+      if (!animation) return fortuneSleep(Math.max(0, launched + stopAt - performance.now()));
+      let timer;
+      try {
+        await Promise.race([animation.finished, new Promise(resolve => {
+          timer = setTimeout(resolve, stopAt - t + 600);
+        })]);
+      } catch (_) {
+        // При отмене анимации результат сервера всё равно сохраняется.
+      } finally { clearTimeout(timer); }
+    },
+    finish(target) {
+      cancelAnimationFrame(frame);
+      fortuneWheelRotation = norm(target);
+      el.style.transform = rotate(fortuneWheelRotation);
+      animation?.cancel();
+    }
+  };
+}
+
+async function spinFortune() {
+  if (fortuneSpinInFlight || !fortuneStatus?.enabled || !fortuneStatus.available) return;
+  const el = document.getElementById('fortune-wheel');
+  if (!el) return;
+  const wrap = document.getElementById('fortune-wheel-wrap');
+  const btn = document.getElementById('fortune-spin-btn');
+  const center = document.getElementById('fw-center');
+  const before = Number(fortuneStatus.available_attempts || 1);
+  fortuneSpinInFlight = true;
+  fortuneRevision++;
+  let res, motion, target = fortuneWheelRotation;
+  try {
+    if (btn) { btn.disabled = true; btn.textContent = 'Крутим…'; }
+    if (center) center.disabled = true;
+    wrap?.classList.add('spinning');
+    hapticImpact('medium');
+    motion = createWheelMotion(el);
+    try { res = await apiPost('/api/fortune/spin', {}, 30000); }
+    catch (_) { res = { ok: false, error: 'network' }; }
+    // Не повторяем POST даже при обрыве связи после выдачи награды.
+    if (!res?.ok && (res?.error === 'network' || !res?.error)) {
+      res = (await recoverSpin(before)) || { ok: false, error: 'network' };
+    }
+    if (res?.ok && res.reward) {
+      if (res.server_time) syncFortuneClock(res.server_time);
+      const idx = FORTUNE_WHEEL_ORDER.indexOf(fortuneRewardKey(res.reward));
+      if (idx >= 0) target = -(idx + .5) * FORTUNE_SEG;
+      const remaining = Number(res.available_attempts ?? res.bonus_attempts ?? 0);
+      fortuneStatus = { ...fortuneStatus, available: remaining > 0, available_attempts: remaining,
+        bonus_spins: Number(res.bonus_spins ?? res.bonus_attempts ?? 0),
+        next_spin_at: res.next_spin_at, last_reward: res.reward };
+      fortuneSyncedAt = Date.now();
+    }
+    await motion.land(target);
+  } catch (error) {
+    console.error('DollieLand: ошибка вращения', error);
+  } finally {
+    motion?.finish(target);
+    wrap?.classList.remove('spinning');
+    fortuneSpinInFlight = false;
+    renderFortune();
+    renderFortuneEntry();
+  }
+  if (res?.ok && res.reward) {
+    if (res.reward.type === 'dollies' && typeof res.balance === 'number') {
+      loyaltyBalance = res.balance;
+      updateLoyaltyBalanceUI();
+    }
+    openFortuneResult(res);
+    hapticNotification('success');
+    loadNotifications(false);
+    if (dollieHistoryLoadedOnce) loadLoyaltyHistory(true);
+  } else {
+    hapticNotification('error');
+    showToast(res?.error === 'network' ? 'Нет соединения. Проверьте баланс и попробуйте ещё раз'
+      : FORTUNE_ERRORS[res?.error] || FORTUNE_ERRORS.internal_error);
+  }
+  loadLoyalty();
+  loadFortuneStatus({ silent: true });
+}
+
 function openFortuneResult(res) {
   const body = document.getElementById('sheet-fortune-result-content');
   if (!body) return;
@@ -7654,44 +7704,97 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSearchM
 function handleSearchDeepLink() {
   const p = new URLSearchParams(location.search), rid = p.get('search_request'), res = p.get('search_result');
   if (rid && userId) setTimeout(() => openSearchRequest(rid, res), 500);
-  else refreshSearchBadge();
 }
 
 /* Init */
 function hidePreloader() {
-  const p = document.getElementById('preloader');
-  if (!p) return;
-  try { p.classList.add('hidden'); } catch (_) {}
-  setTimeout(() => {
-    try { if (p.parentNode) p.remove(); } catch (_) {}
-  }, 500);
+  document.getElementById('preloader')?.classList.add('hidden');
+}
+
+// Если превью заменено оригиналом в обработчике ошибки, ждём и второй источник.
+async function prepareAppImage(img) {
+  img.loading = 'eager';
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const src = img.src;
+    if (!img.complete) {
+      await new Promise(resolve => {
+        function done() {
+          img.removeEventListener('load', done);
+          img.removeEventListener('error', done);
+          resolve();
+        }
+        img.addEventListener('load', done);
+        img.addEventListener('error', done);
+        if (img.complete) done();
+      });
+    }
+    if (img.naturalWidth) {
+      try { await img.decode?.(); } catch (_) {}
+    }
+    if (img.src === src) break;
+  }
 }
 
 async function loadAppData() {
+  const images = new Map();
+  function prepareImages(root) {
+    for (const img of root.querySelectorAll('img[src]')) {
+      if (!img.getAttribute('src') || images.get(img)?.url === img.src) continue;
+      images.set(img, { url: img.src, ready: prepareAppImage(img) });
+    }
+  }
+  // Начинаем грузить обложки по мере готовности разделов.
+  async function section(request, id) {
+    await request;
+    const root = document.getElementById(id);
+    if (root) prepareImages(root);
+  }
   await Promise.allSettled([
     loadThemeConfig(),
-    loadOrders(false),
+    section(loadOrders(false), 'tab-orders'),
     loadLoyalty(),
-    loadBanners(),
+    section(loadBanners(), 'tab-home'),
     window.loadNewArrivals?.(true),
     loadNotifications(false),
-    loadFortuneStatus({ silent: true, offer: true }),
+    loadFortuneStatus({ silent: true }),
+    section(window.loadRecommended?.(), 'tab-home'),
+    section(window.loadCatalog(false), 'tab-catalog'),
+    section(window.loadReviews(false, { silentIfSame: true }), 'tab-reviews'),
+    refreshSearchBadge()
   ]);
+  await window.fortuneArtReady;
+  if (fortuneStatus) renderFortune();
+  prepareImages(document);
+  const ready = [];
+  for (const [img, item] of images) if (img.isConnected) ready.push(item.ready);
+  images.clear();
+  await Promise.allSettled([...ready, document.fonts?.ready]);
+  await window.waitForAppViewport?.();
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 }
 
+let bootTask = null;
 function continueBootstrapAfterConsent() {
+  if (bootTask) return bootTask;
+  document.getElementById('preloader')?.classList.remove('hidden');
+  const skip = document.getElementById('boot-skip');
+  // Медленная сеть сама по себе не закрывает заставку.
+  const slow = setTimeout(() => { skip.hidden = false; }, 15000);
+  const manual = new Promise(resolve => { skip.onclick = () => resolve(); });
   startBootstrapRequest();
   setTimeout(recordMiniAppOpen, 6000);
-  loadAppData().catch(err => console.error('DollieLand: ошибка после согласия —', err));
-  try { handleSearchDeepLink(); } catch (_) {}
+  bootTask = Promise.race([loadAppData(), manual])
+    .catch(err => console.error('DollieLand: ошибка загрузки данных —', err))
+    .finally(() => {
+      clearTimeout(slow);
+      skip.hidden = true;
+      skip.onclick = null;
+      hidePreloader();
+      handleSearchDeepLink();
+      if (userId) setTimeout(() => maybeOfferFortune(), 1400);
+    });
+  return bootTask;
 }
-
-/* Аварийная страховка: прелоадер не может зависнуть навсегда. */
-let preloaderSafetyTimer = setTimeout(() => {
-  console.warn('DollieLand: сработал аварийный таймер прелоадера');
-  if (userId && !consentAccepted) showConsentGate(true);
-  hidePreloader();
-}, 8000);
 
 async function bootstrap() {
   try {
@@ -7708,39 +7811,21 @@ async function bootstrap() {
       } catch (_) {}
     }
     const accepted = await checkConsent();
-    clearTimeout(preloaderSafetyTimer);
-    preloaderSafetyTimer = null;
-
     if (accepted) {
-      startBootstrapRequest();
-      setTimeout(recordMiniAppOpen, 6000);
-      try { await Promise.race([loadAppData(), new Promise(r => setTimeout(r, 650))]); }
-      catch (e) { console.error('DollieLand: ошибка загрузки данных —', e); }
+      await continueBootstrapAfterConsent();
+    } else {
+      showConsentGate(accepted === null);
+      hidePreloader();
     }
-    hidePreloader();
-
-    if (!accepted) {
-      try { showConsentGate(accepted === null); } catch (e) { console.error('DollieLand: ошибка consent gate —', e); }
-      return;
-    }
-
-
-    try { handleSearchDeepLink(); } catch (e) { console.error('DollieLand: handleSearchDeepLink —', e); }
   } catch (err) {
     console.error('DollieLand: ошибка запуска приложения —', err);
-    clearTimeout(preloaderSafetyTimer);
-    preloaderSafetyTimer = null;
     hidePreloader();
     if (userId && !consentAccepted) showConsentGate(true);
   }
 }
 
-bootstrap().catch(err => {
-  console.error('DollieLand: критическая ошибка bootstrap —', err);
-  clearTimeout(preloaderSafetyTimer);
-  preloaderSafetyTimer = null;
-  hidePreloader();
-});
+// К этому моменту уже подключены шаблоны и обработчики всех вкладок.
+document.addEventListener('DOMContentLoaded', bootstrap, { once: true });
 
 setInterval(() => {
   if (document.visibilityState !== 'visible') return;
@@ -7921,10 +8006,35 @@ window.addEventListener('unhandledrejection', (e) => {
 
   /* ---------- Иконки наград ---------- */
   const origDLIcon = window.DLIcon;
+  const missingArt = new Set();
+  document.addEventListener('error', event => {
+    const img = event.target;
+    const id = img?.dataset?.dlFallback;
+    if (img instanceof HTMLImageElement && id && Object.hasOwnProperty.call(SYMBOL_SUFFIX, id)) {
+      const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      icon.setAttribute('class', img.className.replace('dl-reward-img', ''));
+      icon.setAttribute('viewBox', '0 0 48 48');
+      icon.setAttribute('aria-hidden', 'true');
+      const use = document.createElementNS(icon.namespaceURI, 'use');
+      use.setAttribute('href', '#' + id);
+      icon.append(use);
+      img.replaceWith(icon);
+    }
+  }, true);
+  // При недоступности PNG используем встроенные значки, в том числе в старых WebView.
+  function wheelArt(suffix, symbol, x, y, size) {
+    const rect = `x="${x}" y="${y}" width="${size}" height="${size}"`;
+    const url = imgUrl(suffix);
+    if (missingArt.has(url)) return `<use href="#${symbol}" ${rect}/>`;
+    return `<use href="#${symbol}" ${rect} display="none"/>
+      <image href="${url}" ${rect} preserveAspectRatio="xMidYMid meet"
+        onerror="this.previousElementSibling.removeAttribute('display');this.remove()"/>`;
+  }
   window.DLIcon = function (symbolId, cls) {
     const suffix = SYMBOL_SUFFIX[symbolId];
-    if (suffix) {
-      return `<img class="dl-ico dl-reward-img ${cls || ''}" src="${imgUrl(suffix)}" alt="" decoding="async" draggable="false">`;
+    if (suffix && !missingArt.has(imgUrl(suffix))) {
+      return `<img class="dl-ico dl-reward-img ${cls || ''}" src="${imgUrl(suffix)}" alt="" decoding="async" draggable="false"
+        data-dl-fallback="${symbolId}">`;
     }
     if (symbolId === 'dl-fortune' && isHalloween()) return origDLIcon('dl-fortune-hw', cls);
     return origDLIcon(symbolId, cls);
@@ -7956,7 +8066,7 @@ window.addEventListener('unhandledrejection', (e) => {
       return `
         <path d="M${C} ${C}L${x0} ${y0}A${R} ${R} 0 0 1 ${x1} ${y1}Z" fill="url(#fwg-${st.g})"/>
         <g transform="rotate(${mid} ${C} ${C})">
-          <image href="${imgUrl(KEY_SUFFIX[key])}" x="${C - s / 2}" y="${C - 124 - s / 2}" width="${s}" height="${s}" preserveAspectRatio="xMidYMid meet"/>
+          ${wheelArt(KEY_SUFFIX[key], DL_REWARD_ICON[key], C - s / 2, C - 124 - s / 2, s)}
           <text class="fw-cap ${st.capCls}" x="${C}" y="${C - 73}" font-size="${st.cap.length > 3 ? 12 : 15}" text-anchor="middle" dominant-baseline="central">${st.cap}</text>
         </g>`;
     }).join('');
@@ -7965,7 +8075,7 @@ window.addEventListener('unhandledrejection', (e) => {
     const center = `<button type="button" class="fw-center" id="fw-center" ${enabled ? '' : 'disabled'} onclick="spinFortune()" aria-label="Крутить">
       <svg viewBox="0 0 100 100" aria-hidden="true">
         <circle class="fw-c-outer" cx="50" cy="50" r="48" filter="url(#dlf-soft)"/>
-        <image href="${imgUrl('center')}" x="5" y="5" width="90" height="90" preserveAspectRatio="xMidYMid meet"/>
+        ${wheelArt('center', 'dl-coin', 5, 5, 90)}
       </svg>
     </button>`;
     const pointer = `<svg class="fw-pointer" viewBox="0 0 40 52" aria-hidden="true">
@@ -7981,12 +8091,14 @@ window.addEventListener('unhandledrejection', (e) => {
           ${bulbs}
           <circle class="fw-inner" cx="${C}" cy="${C}" r="${R + 2}"/>
         </svg>
-        <svg class="fw-layer fw-rotor" id="fortune-wheel" viewBox="0 0 400 400" style="transform:rotate(${fortuneWheelRotation}deg)" aria-label="Колесо Фортуны" role="img">
+        <div class="fw-layer fw-rotor" id="fortune-wheel" style="transform:rotate(${fortuneWheelRotation}deg)" aria-label="Колесо Фортуны" role="img">
+          <svg viewBox="0 0 400 400" aria-hidden="true">
           ${sectors}
           ${spokes}
           <circle class="fw-edge" cx="${C}" cy="${C}" r="${R}"/>
           <circle class="fw-hub" cx="${C}" cy="${C}" r="58"/>
-        </svg>
+          </svg>
+        </div>
         ${center}
         ${pointer}
       </div>`;
@@ -8000,7 +8112,14 @@ window.addEventListener('unhandledrejection', (e) => {
       if ((h === '#dl-fortune' || h === '#dl-fortune-hw') && h !== target) u.setAttribute('href', target);
     });
   }
-  function preload() { SUFFIXES.forEach(s => { const i = new Image(); i.decoding = 'async'; i.src = imgUrl(s); }); }
+  function preload() {
+    window.fortuneArtReady = Promise.allSettled(SUFFIXES.map(s => {
+      const img = new Image();
+      const url = imgUrl(s);
+      img.src = url;
+      return prepareAppImage(img).then(() => { if (!img.naturalWidth) missingArt.add(url); });
+    }));
+  }
 
   let lastSet = null;
   function refreshFortuneTheme() {
@@ -8924,26 +9043,21 @@ window.addEventListener('unhandledrejection', (e) => {
     };
   }
 
-  const origHidePreloader = window.hidePreloader;
-  if (typeof origHidePreloader === 'function') {
-    window.hidePreloader = function () {
-      const needWait = canFullscreen && fullscreenWanted() && !tg.isFullscreen;
-      if (!needWait) { origHidePreloader(); return; }
-      let done = false;
+  window.waitForAppViewport = function () {
+    if (!canFullscreen || !fullscreenWanted() || tg.isFullscreen) return;
+    return new Promise(resolve => {
       const finish = () => {
-        if (done) return;
-        done = true;
         clearTimeout(timer);
         try {
           tg.offEvent?.('fullscreenChanged', finish);
           tg.offEvent?.('fullscreenFailed', finish);
           applySafeArea();
-        } finally { setTimeout(origHidePreloader, 120); }
+        } finally { resolve(); }
       };
       const timer = setTimeout(finish, 900);
       try { tg.onEvent('fullscreenChanged', finish); tg.onEvent('fullscreenFailed', finish); } catch (_) {}
-    };
-  }
+    });
+  };
 
   const sheetEl = document.getElementById('sheet-homescreen');
   if (sheetEl && typeof setupSheetDrag === 'function') setupSheetDrag(sheetEl);
@@ -9079,93 +9193,6 @@ window.addEventListener('unhandledrejection', (e) => {
      В ней уже есть upgradeCatalogGallery(), catalogImages()
      и openCatalogLightbox(). Оригиналы фотографий сохраняются.
      --------------------------------------------------------- */
-
-  /* ---------------------------------------------------------
-     6. Ненавязчивая предварительная загрузка каталога.
-     Только после штатного подтверждения согласия.
-     --------------------------------------------------------- */
-
-  let prefetchStarted = false;
-  let prefetchScheduled = false;
-
-
-  function prefetchCatalog() {
-    if (prefetchStarted) return;
-
-    try {
-      if (
-        !userId ||
-        !consentAccepted ||
-        catalogLoadedOnce ||
-        catalogLoadInflight ||
-        typeof window.loadCatalog !== 'function'
-      ) {
-        return;
-      }
-
-      prefetchStarted = true;
-
-      Promise.resolve(window.loadCatalog(false))
-        .then(() => {
-          if (!catalogLoadedOnce || !Array.isArray(catalogCache)) {
-            prefetchStarted = false;
-            return;
-          }
-
-          log('Предварительная загрузка каталога завершена');
-        })
-        .catch(error => {
-          prefetchStarted = false;
-          log('Предварительная загрузка каталога не удалась:', error);
-        });
-
-    } catch (error) {
-      prefetchStarted = false;
-      log('Ошибка предварительной загрузки:', error);
-    }
-  }
-
-  function scheduleCatalogPrefetch() {
-    if (prefetchScheduled || prefetchStarted || !consentAccepted) return;
-
-    prefetchScheduled = true;
-
-    const run = () => {
-      prefetchScheduled = false;
-      if (consentAccepted) prefetchCatalog();
-    };
-
-    if ('requestIdleCallback' in window) {
-      window.requestIdleCallback(run, { timeout: 4000 });
-    } else {
-      window.setTimeout(run, 1200);
-    }
-  }
-
-  // Даём штатному запуску приложения завершить проверку согласия.
-  // Если пользователь примет условия позже, повторные проверки
-  // заметят это и запустят предзагрузку.
-  let consentWatchCount = 0;
-
-  const consentWatcher = window.setInterval(() => {
-    consentWatchCount++;
-
-    if (consentAccepted) {
-      window.clearInterval(consentWatcher);
-      window.setTimeout(scheduleCatalogPrefetch, 6000);
-      return;
-    }
-
-    if (consentWatchCount >= 120) {
-      window.clearInterval(consentWatcher);
-    }
-  }, 1000);
-
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && consentAccepted) {
-      scheduleCatalogPrefetch();
-    }
-  });
 
   log('Оптимизация V3 подключена');
 
@@ -11701,14 +11728,6 @@ window.addEventListener('unhandledrejection', (e) => {
     return r;
   };
 
-  /* Грузим отзывы заранее, пока пользователь на главной */
-  let tries = 0;
-  const wait = setInterval(() => {
-    tries++;
-    if (consentAccepted) { clearInterval(wait); setTimeout(() => window.loadReviews(false, { silentIfSame: true }), 5000); }
-    else if (tries > 120) clearInterval(wait);
-  }, 500);
-
 })();
 </script>
 <!-- ===== конец блока «отзывы без мерцания» ===== -->
@@ -11982,136 +12001,6 @@ window.addEventListener('unhandledrejection', (e) => {
 </script>
 <!-- ===== конец блока фиксации лент фотографий ===== -->
 
-<script id="dl-fortune-fix-js">
-(function () {
-  const MAX_V = 0.9;     // град/мс на полной скорости (~2,5 оборота в секунду)
-  const RAMP = 700;      // мс плавного разгона
-  const norm = a => ((a % 360) + 360) % 360;
-
-  /* Если ответ не дошёл (таймаут/обрыв), но сервер мог успеть выдать приз — проверяем статус */
-  async function recoverSpin(attemptsBefore) {
-    for (let i = 0; i < 4; i++) {
-      await fortuneSleep(1200);
-      try {
-        const d = await apiFetch('/api/fortune/status', {}, { timeoutMs: 8000, retries: 0 });
-        if (d?.ok && d.last_reward && Number(d.available_attempts || 0) < attemptsBefore) {
-          return {
-            ok: true, recovered: true, reward: d.last_reward,
-            available_attempts: d.available_attempts, bonus_attempts: d.bonus_attempts,
-            bonus_spins: d.bonus_spins, next_spin_at: d.next_spin_at, server_time: d.server_time,
-          };
-        }
-      } catch (_) {}
-    }
-    return null;
-  }
-
-  window.spinFortune = async function () {
-    if (fortuneSpinInFlight || !fortuneStatus?.available) return;
-    fortuneSpinInFlight = true;
-
-    const btn = document.getElementById('fortune-spin-btn');
-    const center = document.getElementById('fw-center');
-    const wrap = document.getElementById('fortune-wheel-wrap');
-    const el = document.getElementById('fortune-wheel');
-    const attemptsBefore = Number(fortuneStatus.available_attempts || 1);
-    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    if (btn) { btn.disabled = true; btn.innerHTML = '<svg class="icon"><use href="#icon-fortune"/></svg> Крутим…'; }
-    if (center) center.disabled = true;
-    wrap?.classList.add('spinning');
-    hapticImpact('medium');
-
-    /* ---- единая анимация: разгон → вращение → торможение с той же скорости ---- */
-    let angle = norm(fortuneWheelRotation), v = 0, prev = performance.now();
-    let landing = null, raf = 0, finish;
-    const finished = new Promise(r => { finish = r; });
-    const paint = () => { if (el) { el.style.transition = 'none'; el.style.transform = `rotate(${angle}deg)`; } };
-
-    const frame = now => {
-      const dt = Math.min(50, Math.max(0, now - prev)); prev = now;
-      if (!landing) {
-        v = Math.min(MAX_V, v + MAX_V * dt / RAMP);
-        angle += v * dt;
-      } else {
-        const k = Math.min(1, Math.max(0, (now - landing.t0) / landing.T));
-        angle = landing.from + landing.D * (1 - Math.pow(1 - k, 3));
-        if (k >= 1) { paint(); finish(); return; }
-      }
-      paint();
-      raf = requestAnimationFrame(frame);
-    };
-
-    async function land(targetMod) {
-      if (reduced) {
-        angle += 720 + norm(targetMod - angle);
-        if (el) { el.style.transition = 'transform .3s ease'; el.style.transform = `rotate(${angle}deg)`; }
-        await fortuneSleep(350);
-        return;
-      }
-      let n = 0;
-      while (v < MAX_V * 0.98 && n++ < 40) await fortuneSleep(30);   // дожидаемся полного разгона
-      const base = Math.max(900, Math.max(v, 0.2) * 3800 / 3);
-      const D = base + norm(targetMod - (angle + base));              // ровно до нужного сектора
-      landing = { from: angle, D, T: Math.min(3 * D / Math.max(v, 0.2), 6000), t0: performance.now() };
-      await finished;
-    }
-
-    if (!reduced) raf = requestAnimationFrame(frame);
-
-    /* ---- запрос: результат определяет только сервер ---- */
-    let res;
-    try { res = await apiPost('/api/fortune/spin', {}, 30000); }
-    catch (_) { res = { ok: false, error: 'network' }; }
-    if (!res?.ok && res?.error === 'network') res = (await recoverSpin(attemptsBefore)) || res;
-
-    if (!res?.ok || !res.reward) {
-      await land(norm(angle + 90));
-      cancelAnimationFrame(raf);
-      fortuneWheelRotation = norm(angle); angle = fortuneWheelRotation; paint();
-      wrap?.classList.remove('spinning');
-      hapticNotification('error');
-      showToast(res?.error === 'network' ? 'Нет соединения. Проверьте баланс и попробуйте ещё раз'
-                                         : (FORTUNE_ERRORS[res?.error] || FORTUNE_ERRORS.internal_error));
-      fortuneSpinInFlight = false;
-      await loadFortuneStatus();
-      loadLoyalty();
-      if (fortuneStatus?.available) renderFortune();
-      return;
-    }
-    if (res.server_time) syncFortuneClock(res.server_time);
-
-    const key = fortuneRewardKey(res.reward);
-    const idx = Math.max(0, FORTUNE_WHEEL_ORDER.indexOf(key));
-    const target = norm(360 - (idx * FORTUNE_SEG + FORTUNE_SEG / 2) + (Math.random() - 0.5) * FORTUNE_SEG * 0.5);
-    await land(target);
-    cancelAnimationFrame(raf);
-    fortuneWheelRotation = norm(angle); angle = fortuneWheelRotation; paint();
-    wrap?.classList.remove('spinning');
-    await fortuneSleep(250);
-
-    fortuneStatus = { ...fortuneStatus,
-      available: Number(res.available_attempts ?? res.bonus_attempts ?? 0) > 0,
-      available_attempts: Number(res.available_attempts ?? res.bonus_attempts ?? 0),
-      bonus_spins: Number(res.bonus_spins ?? res.bonus_attempts ?? 0),
-      next_spin_at: res.next_spin_at, last_reward: res.reward };
-    if (res.reward.type === 'dollies' && typeof res.balance === 'number') {
-      loyaltyBalance = res.balance; updateLoyaltyBalanceUI();
-    }
-    fortuneSpinInFlight = false;
-    renderFortune();
-    renderFortuneEntry();
-    openFortuneResult(res);
-    hapticNotification('success');
-    loadLoyalty();                     // реальный баланс с сервера
-    loadNotifications(false);
-    loadFortuneStatus({ silent: true });
-    if (dollieHistoryLoadedOnce) loadLoyaltyHistory(true);
-  };
-})();
-</script>
-
-
 <style id="dl-catalog-ref-look">
   /* Заголовок */
   #tab-catalog .screen-header { margin-bottom: 14px; }
@@ -12189,7 +12078,7 @@ window.addEventListener('unhandledrejection', (e) => {
   if (!document.getElementById('dl-fraunces-upright')) {
     const l = document.createElement('link');
     l.id = 'dl-fraunces-upright'; l.rel = 'stylesheet';
-    l.href = 'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap';
+    l.href = 'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&display=optional';
     document.head.appendChild(l);
   }
   function fix() {
@@ -12364,10 +12253,6 @@ window.addEventListener('unhandledrejection', (e) => {
       }
     } catch (_) {}
   };
-  const lad = window.loadAppData;
-  if (typeof lad === 'function') {
-    window.loadAppData = function () { window.loadRecommended(); return lad.apply(this, arguments); };
-  }
 })();
 </script>
 
