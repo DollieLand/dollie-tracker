@@ -9060,6 +9060,226 @@ window.addEventListener('unhandledrejection', (e) => {
 
 
 
+<style id="dl-orders-ref-css">
+  #tab-orders .screen-header h1{font-size:30px;font-weight:800;letter-spacing:-.5px;color:#4A1D30}
+  html[data-theme="dark"] #tab-orders .screen-header h1{color:var(--text)}
+  #tab-orders .screen-header{margin-bottom:12px}
+  #tab-orders .screen-header-actions .pill-btn{width:44px;height:44px;padding:0;justify-content:center;border-radius:50%;box-shadow:0 6px 16px rgba(231,142,173,.14)}
+  #tab-orders .screen-header-actions .pill-btn .icon{width:20px;height:20px}
+  #orders-sort-label{display:none}
+
+  .ord-chips{display:flex;gap:8px;overflow-x:auto;margin:0 -18px 12px;padding:2px 18px 4px;scrollbar-width:none}
+  .ord-chips::-webkit-scrollbar{display:none}
+  .ord-chip{flex:0 0 auto;display:inline-flex;gap:6px;align-items:center;padding:8px 14px;border-radius:999px;background:rgba(255,255,255,.75);border:1px solid rgba(255,255,255,.95);font-size:13px;font-weight:700;color:var(--text);box-shadow:0 4px 12px rgba(231,142,173,.08)}
+  .ord-chip .n{font-weight:600;color:var(--text-secondary)}
+  .ord-chip.active{background:linear-gradient(135deg,#F192B3,#E5679A);color:#fff;box-shadow:0 6px 16px rgba(229,103,154,.28)}
+  .ord-chip.active .n{color:rgba(255,255,255,.9)}
+
+  .ord-add{width:100%;display:flex;align-items:center;gap:14px;padding:14px 16px;margin-bottom:12px;text-align:left;color:var(--text);
+    background:rgba(255,255,255,.78);border:1px solid rgba(255,255,255,.95);border-radius:22px;box-shadow:0 8px 22px rgba(231,142,173,.12)}
+  .ord-add-ico{flex:none;width:48px;height:48px;border-radius:16px;background:var(--pink-soft);color:var(--pink-accent);display:flex;align-items:center;justify-content:center}
+  .ord-add-ico .icon{width:26px;height:26px;stroke-width:1.6}
+  .ord-add b{display:block;font-size:16px;font-weight:800}
+  .ord-add span{display:block;font-size:13px;color:var(--text-secondary);margin-top:3px}
+  .ord-add>.icon{margin-left:auto;width:18px;height:18px;color:var(--text-secondary)}
+  #attach-card{display:none}
+  #attach-card.show{display:block}
+
+  .oc{width:100%;display:flex;align-items:flex-start;gap:14px;padding:16px 14px 16px 16px;margin-bottom:12px;text-align:left;color:var(--text);
+    background:rgba(255,255,255,.78);border:1px solid rgba(255,255,255,.95);border-radius:24px;box-shadow:0 8px 22px rgba(231,142,173,.12)}
+  .oc:active{transform:scale(.985)}
+  .oc-thumb{flex:none;width:48px;height:48px;border-radius:16px;background:var(--pink-soft);color:var(--pink-accent);display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .oc-thumb .icon{width:26px;height:26px;stroke-width:1.5}
+  .oc-thumb img{width:100%;height:100%;object-fit:cover}
+  .oc-main{flex:1;min-width:0}
+  .oc-title{font-size:15px;font-weight:800;line-height:1.25;overflow-wrap:anywhere}
+  .oc-id{font-size:13px;color:var(--text-secondary);margin-top:3px}
+  .oc-st{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px;font-weight:700;color:var(--pink-accent)}
+  .oc-st .icon{width:22px;height:22px;stroke-width:1.5}
+  .oc-bar{height:7px;border-radius:4px;background:#EFE3E8;margin-top:12px;overflow:hidden}
+  .oc-bar i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#F5A3C0,#E5679A)}
+  html[data-theme="dark"] .oc-bar{background:var(--border)}
+  .oc>.icon{flex:none;width:18px;height:18px;color:var(--text-secondary);align-self:center}
+
+  /* Страница заказа */
+  #order-page{position:fixed;inset:0;z-index:45;overflow-y:auto;background:var(--bg);display:none;
+    padding:calc(var(--safe-t) + 10px) 16px calc(24px + var(--safe-b))}
+  #order-page.open{display:block}
+  #order-page .op-wrap{max-width:480px;margin:0 auto}
+  .op-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .op-back{display:inline-flex;align-items:center;gap:6px;font-size:17px;font-weight:600;color:var(--pink-accent)}
+  .op-back .icon{width:22px;height:22px}
+  .op-card{background:rgba(255,255,255,.82);border:1px solid rgba(255,255,255,.95);border-radius:26px;padding:16px;margin-bottom:14px;box-shadow:0 8px 22px rgba(231,142,173,.12)}
+  html[data-theme="dark"] .op-card{background:var(--surface);border-color:var(--border)}
+  .op-head{display:flex;gap:14px;align-items:flex-start;margin-bottom:14px}
+  .op-photo{flex:none;width:76px;height:76px;border-radius:18px;background:var(--pink-soft);color:var(--pink-accent);display:flex;align-items:center;justify-content:center;overflow:hidden;padding:0;position:relative}
+  .op-photo img{width:100%;height:100%;object-fit:cover}
+  .op-photo .icon{width:34px;height:34px}
+  .op-photo .cnt{position:absolute;right:4px;bottom:4px;background:rgba(30,20,24,.6);color:#fff;font-size:10px;font-weight:800;padding:2px 6px;border-radius:999px}
+  .op-title{font-size:18px;font-weight:800;line-height:1.2;overflow-wrap:anywhere}
+  .op-num{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;font-size:14px;color:var(--text-secondary)}
+  .op-num button{color:var(--text-secondary);width:30px;height:30px;display:flex;align-items:center;justify-content:center}
+  .op-num .icon{width:20px;height:20px}
+  .op-banner{display:flex;align-items:center;gap:14px;padding:16px;border-radius:20px;background:linear-gradient(100deg,#FCE9F0,#FADCE8);margin-bottom:16px}
+  html[data-theme="dark"] .op-banner{background:var(--pink-soft)}
+  .op-banner .icon{width:42px;height:42px;color:var(--pink-accent);stroke-width:1.3}
+  .op-banner b{display:block;font-size:22px;font-weight:800;color:var(--pink-accent)}
+  .op-banner span{display:block;font-size:13.5px;color:var(--text-secondary);margin-top:2px}
+  .op-tl{padding:0 4px}
+  .op-step{position:relative;display:flex;gap:16px;padding-bottom:20px}
+  .op-step:last-child{padding-bottom:0}
+  .op-step::before{content:'';position:absolute;left:14px;top:30px;bottom:-4px;width:2px;background:#EBDDE3}
+  .op-step.done::before{background:var(--pink)}
+  .op-step:last-child::before{display:none}
+  .op-dot{flex:none;width:30px;height:30px;border-radius:50%;background:#EBDDE3;display:flex;align-items:center;justify-content:center;color:#fff;z-index:1}
+  .op-step:not(.done):not(.current) .op-dot{width:20px;height:20px;margin:5px}
+  .op-step.done .op-dot{background:var(--pink-accent)}
+  .op-step.done .op-dot .icon{width:16px;height:16px;stroke-width:3}
+  .op-step.current .op-dot{background:#fff;border:2px solid var(--pink)}
+  .op-step.current .op-dot::after{content:'';width:12px;height:12px;border-radius:50%;background:var(--pink-accent)}
+  .op-lbl{font-size:15px;color:var(--text-secondary);padding-top:4px}
+  .op-step.done .op-lbl,.op-step.current .op-lbl{color:var(--text);font-weight:600}
+  .op-step.current .op-lbl{font-weight:800}
+  .op-date{font-size:13px;color:var(--text-secondary);margin-top:2px;font-weight:500}
+  .op-eta{display:flex;align-items:center;gap:14px}
+  .op-eta>.icon{width:38px;height:38px;color:var(--pink-accent);stroke-width:1.4}
+  .op-eta small{display:block;font-size:13px;color:var(--text-secondary)}
+  .op-eta b{display:block;font-size:19px;font-weight:800;margin-top:2px}
+  .op-eta button{margin-left:auto;color:var(--pink-accent)}
+  .op-eta button .icon{width:26px;height:26px}
+  .op-ask{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;height:56px;border-radius:999px;color:#fff;font-size:17px;font-weight:700;
+    background:linear-gradient(135deg,#F5A3C0,#E5679A);box-shadow:0 10px 24px rgba(229,103,154,.35)}
+  .op-ask .icon{width:24px;height:24px}
+</style>
+
+<script id="dl-orders-ref-js">
+(function () {
+  /* ---------- 1. Статусы ---------- */
+  const L = s => STATUS_STEPS.findIndex(x => x.label === s);
+  STATUS_STEPS[L('Продавец подготовил посылку')].label = 'Магазин отправил товар на склад в США';
+  STATUS_STEPS[L('Передано посреднику')].label = 'Посылка прибыла на наш склад в Москве';
+  STATUS_STEPS.splice(L('Посылка прибыла на наш склад в Москве') + 1, 0, { label: 'На пути клиенту' });
+  const ALIAS = {
+    'Продавец подготовил посылку': 'Магазин отправил товар на склад в США',
+    'Подготовлен к отправке': 'Магазин отправил товар на склад в США',
+    'Передано посреднику': 'Посылка прибыла на наш склад в Москве',
+    'Передан в доставку по России': 'Посылка прибыла на наш склад в Москве'
+  };
+  const baseMatch = window.matchStep;
+  window.matchStep = s => baseMatch(ALIAS[(s || '').trim()] || s);
+  const hs = HELP_DATA.find(h => h.id === 'statuses');
+  if (hs) { hs.body = STATUS_STEPS.map((s, i) => `${i + 1}. ${escapeHtml(s.label)}`).join('<br>'); renderHelpList(); }
+
+  const LAST = () => STATUS_STEPS.length - 1;
+  const TRANSIT = () => L('Отправлена из США');
+  const stage = o => { const s = matchStep(o.status); return s >= LAST() ? 'done' : (s >= TRANSIT() ? 'transit' : 'proc'); };
+  const orderPhotos = o => [...new Set([o.photo_url, o.image_url, ...(Array.isArray(o.photos) ? o.photos : [])].filter(Boolean).map(assetUrl))];
+
+  /* ---------- 2. Вкладка «Мои заказы» ---------- */
+  let filter = 'all';
+  const tab = document.getElementById('tab-orders');
+  const head = tab.querySelector('.screen-header');
+  head.querySelector('#orders-sort-btn').innerHTML = '<svg class="icon"><use href="#icon-sort"/></svg>';
+  head.querySelector('#orders-sort-btn').insertAdjacentHTML('beforebegin',
+    '<button class="pill-btn" type="button" onclick="toggleAttachCard()" aria-label="Найти заказ"><svg class="icon"><use href="#icon-search"/></svg></button>');
+  head.insertAdjacentHTML('afterend', '<div class="ord-chips" id="ord-chips"></div>' +
+    `<button type="button" class="ord-add" onclick="toggleAttachCard()"><span class="ord-add-ico"><svg class="icon"><use href="#icon-user-plus" style="display:none"/><path d="M12 5v14M5 12h14" stroke="currentColor" fill="none" stroke-linecap="round"/></svg></span>
+      <span><b>Добавить заказ</b><span>Введите номер заказа из магазина</span></span><svg class="icon"><use href="#icon-chevron-right"/></svg></button>`);
+  document.getElementById('attach-card')?.remove && 0;
+  const addBtn = tab.querySelector('.ord-add');
+  const ac = document.getElementById('attach-card');
+  if (ac) addBtn.insertAdjacentElement('afterend', ac);
+  window.toggleAttachCard = function () {
+    const c = document.getElementById('attach-card'); if (!c) return;
+    c.classList.toggle('show');
+    if (c.classList.contains('show')) setTimeout(() => document.getElementById('attach-input')?.focus(), 150);
+  };
+  /* старая кнопка «Ввести номер заказа» из пустого состояния */
+  window.focusAttachInput = function () { closeSheet(); document.getElementById('attach-card')?.classList.add('show'); setTimeout(() => document.getElementById('attach-input')?.focus(), 150); };
+
+  const ico = st => st === 'done'
+    ? '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9.5"/><path d="M8 12.5l3 3 5-6"/></svg>'
+    : `<svg class="icon"><use href="#icon-${st === 'transit' ? 'truck' : 'package'}"/></svg>`;
+  window.orderCardHTML = function (o) {
+    const step = matchStep(o.status), st = stage(o), ph = orderPhotos(o)[0];
+    return `<button type="button" class="oc" onclick="openOrderDetail('${escapeAttr(String(o.id))}')">
+      <span class="oc-thumb">${ph ? `<img src="${escapeAttr(ph)}" alt="" loading="lazy">` : '<svg class="icon"><use href="#icon-package"/></svg>'}</span>
+      <span class="oc-main"><div class="oc-title">${escapeHtml(o.title || 'Заказ №' + o.id)}</div>
+        <div class="oc-id">№ ${escapeHtml(String(o.id))}</div>
+        <div class="oc-st">${ico(st)}${escapeHtml(st === 'done' ? 'Доставлен' : st === 'transit' ? 'В пути' : 'В обработке')}</div>
+        <div class="oc-bar"><i style="width:${progressPercent(step)}%"></i></div></span>
+      <svg class="icon"><use href="#icon-chevron-right"/></svg></button>`;
+  };
+  const baseRender = window.renderOrdersList;
+  window.renderOrdersList = function () {
+    baseRender.apply(this, arguments);
+    const chips = document.getElementById('ord-chips'), list = document.getElementById('orders-list');
+    if (!chips || !ordersCache.length) { if (chips) chips.innerHTML = ''; return; }
+    const cnt = { all: ordersCache.length, proc: 0, transit: 0, done: 0 };
+    ordersCache.forEach(o => cnt[stage(o)]++);
+    chips.innerHTML = [['all', 'Все'], ['proc', 'В обработке'], ['transit', 'В пути'], ['done', 'Доставлены']]
+      .map(([k, n]) => `<button type="button" class="ord-chip ${filter === k ? 'active' : ''}" onclick="setOrdersFilter('${k}')">${n}<span class="n">${cnt[k]}</span></button>`).join('');
+    const items = sortedOrders().filter(o => filter === 'all' || stage(o) === filter);
+    list.innerHTML = items.length ? items.map(orderCardHTML).join('') : '<div class="empty-state"><h3>Здесь пока пусто</h3></div>';
+  };
+  window.setOrdersFilter = k => { filter = k; hapticSelection(); renderOrdersList(); };
+  if (ordersCache.length) renderOrdersList();
+
+  /* ---------- 3. Страница заказа ---------- */
+  const page = document.createElement('div');
+  page.id = 'order-page';
+  document.body.appendChild(page);
+  let pageOpen = false;
+  const baseBack = window.syncBackButton;
+  window.syncBackButton = function () {
+    baseBack.apply(this, arguments);
+    if (pageOpen && tg) tg.BackButton.show();
+  };
+  tg?.BackButton.onClick(() => { if (pageOpen && !document.querySelector('.bottom-sheet.open') && !lightboxOpen) closeOrderPage(); });
+  window.closeOrderPage = function () { page.classList.remove('open'); pageOpen = false; syncBackButton(); };
+  const baseSwitch = window.switchTab;
+  window.switchTab = function () { if (pageOpen) { page.classList.remove('open'); pageOpen = false; } return baseSwitch.apply(this, arguments); };
+
+  window.openOrderPhoto = function (id, i) {
+    const o = ordersCache.find(x => String(x.id) === String(id)); if (!o) return;
+    searchLightboxList = orderPhotos(o);
+    openPhotoLightbox('search', 0, i || 0);
+  };
+  window.copyOrderNum = async function (n) {
+    try { await navigator.clipboard.writeText(n); } catch (_) {}
+    hapticSelection(); showToast('Номер скопирован');
+  };
+
+  window.openOrderDetail = function (id) {
+    const o = ordersCache.find(x => String(x.id) === String(id)); if (!o) return;
+    const step = matchStep(o.status), st = stage(o), photos = orderPhotos(o);
+    const tl = STATUS_STEPS.map((s, i) => `<div class="op-step ${i < step ? 'done' : i === step ? 'current' : ''}">
+      <div class="op-dot">${i < step ? '<svg class="icon"><use href="#icon-check"/></svg>' : ''}</div>
+      <div><div class="op-lbl">${escapeHtml(s.label)}</div>${i === 0 && o.created_date ? `<div class="op-date">${escapeHtml(o.created_date)}</div>` : ''}</div></div>`).join('');
+    const sub = st === 'done' ? 'Заказ получен' : st === 'transit' ? 'Ожидаем доставку в Россию' : 'Готовим заказ к отправке';
+    page.innerHTML = `<div class="op-wrap">
+      <div class="op-top"><button type="button" class="op-back" onclick="closeOrderPage()"><svg class="icon"><use href="#icon-chevron-left"/></svg>Мои заказы</button></div>
+      <div class="op-card">
+        <div class="op-head">
+          <button type="button" class="op-photo" ${photos.length ? `onclick="openOrderPhoto('${escapeAttr(String(o.id))}',0)"` : 'disabled'}>
+            ${photos.length ? `<img src="${escapeAttr(photos[0])}" alt="">${photos.length > 1 ? `<span class="cnt">${photos.length}</span>` : ''}` : '<svg class="icon"><use href="#icon-package"/></svg>'}</button>
+          <div style="flex:1;min-width:0"><div class="op-title">${escapeHtml(o.title || 'Заказ №' + o.id)}</div>
+            <div class="op-num"><span>№ ${escapeHtml(String(o.id))}</span>
+              <button type="button" onclick="copyOrderNum('${escapeAttr(String(o.id))}')" aria-label="Копировать"><svg class="icon"><use href="#icon-copy"/></svg></button></div></div>
+        </div>
+        <div class="op-banner">${ico(st === 'done' ? 'done' : st)}<div><b>${escapeHtml(st === 'done' ? 'Доставлен' : st === 'transit' ? 'В пути' : 'В обработке')}</b><span>${sub}</span></div></div>
+        <div class="op-tl">${tl}</div>
+      </div>
+      ${o.delivery_date ? `<div class="op-card op-eta"><svg class="icon"><use href="#icon-calendar"/></svg>
+        <div><small>Ожидаемый срок доставки</small><b>${escapeHtml(o.delivery_date)}</b></div>
+        <button type="button" onclick="showToast('Срок ориентировочный и может измениться')"><svg class="icon"><use href="#icon-alert-circle"/></svg></button></div>` : ''}
+      <button type="button" class="op-ask" onclick="openSheet('contact')"><svg class="icon"><use href="#icon-message-circle"/></svg>Вопрос по заказу</button>
+    </div>`;
+    page.classList.add('open'); page.scrollTop = 0; pageOpen = true;
+    hapticImpact('light'); syncBackButton();
+  };
+})();
+</script>
 </body> <script>). -->
 <style id="sr-required-css">
   .sr-req { color: #C4324A; margin-left: 2px; }
