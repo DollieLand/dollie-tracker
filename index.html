@@ -3441,20 +3441,12 @@ document.querySelectorAll('.bottom-sheet').forEach(s => setupSheetDrag(s));
 const STATUS_STEPS = [
   { label: 'Заказ оформлен' },
   { label: 'Магазин отправил товар на склад в США' },
-  { label: 'Отправлен продавцом' },
-  { label: 'Прибыл на склад в США' },
-  { label: 'Требуется оплата веса' },
-  { label: 'Вес оплачен' },
-  { label: 'Обработка на складе в США' },
-  { label: 'Отправлена из США' },
-  { label: 'Прибыла в Россию' },
-  { label: 'Таможня РФ' },
-  { label: 'Таможня выпустила отправление' },
-  { label: 'Распределительный центр' },
-  { label: 'Прибыла в Москву' },
+  { label: 'Отправлен из США' },
+  { label: 'В пути в Россию' },
+  { label: 'Таможенное оформление' },
   { label: 'Посылка прибыла на наш склад в Москве' },
   { label: 'На пути клиенту' },
-  { label: 'Доставлено клиенту' }
+  { label: 'Доставлено' }
 ];
 
 function matchStep(status) {
@@ -9149,6 +9141,52 @@ window.addEventListener('unhandledrejection', (e) => {
   .op-ask{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;height:56px;border-radius:999px;color:#fff;font-size:17px;font-weight:700;
     background:linear-gradient(135deg,#F5A3C0,#E5679A);box-shadow:0 10px 24px rgba(229,103,154,.35)}
   .op-ask .icon{width:24px;height:24px}
+  /* Размеры и типографика, выровненные по референсу на ширине телефона. */
+  #tab-orders,#order-page{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",sans-serif}
+  #tab-orders .screen-header h1{font-size:24px;font-weight:750;letter-spacing:-.45px}
+  #tab-orders .screen-header{margin-bottom:14px}
+  #tab-orders .screen-header-actions{gap:8px}
+  #tab-orders .screen-header-actions .pill-btn{width:44px;height:44px;background:rgba(255,255,255,.72);border:1px solid rgba(255,255,255,.9)}
+  #tab-orders .screen-header-actions .pill-btn .icon{width:21px;height:21px}
+  .ord-chips{gap:6px;margin-bottom:14px;padding-top:3px;padding-bottom:5px}
+  .ord-chip{min-height:34px;padding:7px 12px;font-size:13px;font-weight:600;box-shadow:0 3px 10px rgba(231,142,173,.07)}
+  .ord-add{min-height:72px;gap:13px;padding:12px 14px;margin-bottom:12px;border-radius:20px;box-shadow:0 6px 18px rgba(231,142,173,.1)}
+  .ord-add-ico{width:46px;height:46px;border-radius:15px}
+  .ord-add b{font-size:15.5px;font-weight:750}
+  .ord-add span{font-size:12.5px}
+  .oc{min-height:104px;gap:12px;padding:14px 12px 13px 14px;margin-bottom:10px;border-radius:22px;box-shadow:0 6px 18px rgba(231,142,173,.1)}
+  .oc-thumb{width:48px;height:48px;border-radius:15px}
+  .oc-title{font-size:14.5px;font-weight:750;line-height:1.28}
+  .oc-id{font-size:12.5px;margin-top:3px}
+  .oc-st{gap:6px;margin-top:8px;font-size:13px}
+  .oc-st .icon{width:20px;height:20px}
+  .oc-bar{height:7px;margin-top:9px}
+  #order-page{padding:calc(var(--safe-t) + 12px) 15px calc(24px + var(--safe-b))}
+  .op-top{margin-bottom:12px}
+  .op-back{font-size:16px;font-weight:550}
+  .op-card{border-radius:24px;padding:14px;margin-bottom:13px;box-shadow:0 6px 18px rgba(231,142,173,.1)}
+  .op-head{gap:13px;margin-bottom:13px}
+  .op-photo{width:76px;height:76px;border-radius:16px}
+  .op-title{font-size:17px;font-weight:750;line-height:1.22}
+  .op-num{margin-top:8px;font-size:13.5px}
+  .op-banner{gap:12px;padding:13px 14px;border-radius:18px;margin-bottom:15px}
+  .op-banner .icon{width:38px;height:38px}
+  .op-banner b{font-size:20px;font-weight:750}
+  .op-banner span{font-size:13px}
+  .op-tl{padding:0 3px}
+  .op-step{gap:14px;padding-bottom:13px}
+  .op-step::before{left:12px;top:26px;bottom:-3px}
+  .op-dot{width:26px;height:26px}
+  .op-step:not(.done):not(.current) .op-dot{width:18px;height:18px;margin:4px}
+  .op-dot .icon{width:15px;height:15px}
+  .op-step.current .op-dot::after{width:10px;height:10px}
+  .op-lbl{font-size:14px;padding-top:3px;line-height:1.3}
+  .op-date{font-size:12px}
+  .op-eta{gap:12px}
+  .op-eta>.icon{width:34px;height:34px}
+  .op-eta small{font-size:12px}
+  .op-eta b{font-size:17px}
+  .op-ask{height:52px;font-size:16px}
 </style>
 
 <script id="dl-orders-ref-js">
@@ -9157,10 +9195,22 @@ window.addEventListener('unhandledrejection', (e) => {
   const ALIAS = {
     'Продавец подготовил посылку': 'Магазин отправил товар на склад в США',
     'Подготовлен к отправке': 'Магазин отправил товар на склад в США',
+    'Отправлен продавцом': 'Магазин отправил товар на склад в США',
+    'Прибыл на склад в США': 'Магазин отправил товар на склад в США',
+    'Требуется оплата веса': 'Магазин отправил товар на склад в США',
+    'Вес оплачен': 'Магазин отправил товар на склад в США',
+    'Обработка на складе в США': 'Магазин отправил товар на склад в США',
+    'Отправлена из США': 'Отправлен из США',
+    'Прибыла в Россию': 'В пути в Россию',
+    'Таможня РФ': 'Таможенное оформление',
+    'Таможня выпустила отправление': 'Таможенное оформление',
+    'Распределительный центр': 'Таможенное оформление',
+    'Прибыла в Москву': 'Посылка прибыла на наш склад в Москве',
     'Передано посреднику': 'Посылка прибыла на наш склад в Москве',
     'Передан в доставку по России': 'Посылка прибыла на наш склад в Москве',
     'Отправлено посредником': 'На пути клиенту',
-    'В пути к клиенту': 'На пути клиенту'
+    'В пути к клиенту': 'На пути клиенту',
+    'Доставлено клиенту': 'Доставлено'
   };
   const baseMatch = window.matchStep;
   window.matchStep = s => baseMatch(ALIAS[(s || '').trim()] || s);
@@ -9168,7 +9218,7 @@ window.addEventListener('unhandledrejection', (e) => {
   if (hs) { hs.body = STATUS_STEPS.map((s, i) => `${i + 1}. ${escapeHtml(s.label)}`).join('<br>'); renderHelpList(); }
 
   const LAST = () => STATUS_STEPS.length - 1;
-  const TRANSIT = () => L('Отправлена из США');
+  const TRANSIT = () => STATUS_STEPS.findIndex(x => x.label === 'В пути в Россию');
   const stage = o => { const s = matchStep(o.status); return s >= LAST() ? 'done' : (s >= TRANSIT() ? 'transit' : 'proc'); };
   const orderPhotos = o => [...new Set([o.photo_url, o.image_url, ...(Array.isArray(o.photos) ? o.photos : [])].filter(Boolean).map(assetUrl))];
 
@@ -9176,7 +9226,7 @@ window.addEventListener('unhandledrejection', (e) => {
   let filter = 'all';
   const tab = document.getElementById('tab-orders');
   const head = tab.querySelector('.screen-header');
-  head.querySelector('#orders-sort-btn').innerHTML = '<svg class="icon"><use href="#icon-sort"/></svg>';
+  head.querySelector('#orders-sort-btn').innerHTML = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.3" fill="var(--surface)"/><circle cx="15" cy="17" r="2.3" fill="var(--surface)"/></svg>';
   head.querySelector('#orders-sort-btn').insertAdjacentHTML('beforebegin',
     '<button class="pill-btn" type="button" onclick="toggleAttachCard()" aria-label="Найти заказ"><svg class="icon"><use href="#icon-search"/></svg></button>');
   head.insertAdjacentHTML('afterend', '<div class="ord-chips" id="ord-chips"></div>' +
