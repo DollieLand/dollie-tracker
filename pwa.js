@@ -35,6 +35,17 @@ function lsGet(k) { try { return localStorage.getItem(k); } catch (_) { return n
 function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }
 function lsDel(k) { try { localStorage.removeItem(k); } catch (_) {} }
 
+async function fetchPwa(path, options, controller = new AbortController()) {
+    const timer = setTimeout(() => controller.abort(), 12000);
+    try {
+        const res = await window.fetch(API_BASE + path, { ...options, signal: controller.signal, cache: 'no-store' });
+        if (path === '/api/pwa/logout') return null;
+        return await res.json();
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
 function readSession() {
     try {
         var s = JSON.parse(lsGet(SESSION_KEY) || 'null');
@@ -68,8 +79,8 @@ if (!inTelegram && session && window.fetch) {
             var isMeRequest = url.indexOf('/api/pwa/me') !== -1;
             if (res.status === 401 && url.indexOf(API_BASE) === 0 && !checking && !isMeRequest) {
                 checking = true;
-                origFetch(API_BASE + '/api/pwa/me', { headers: window.DL_PWA.authHeaders() })
-                    .then(function (r) { if (r.status === 401) { lsDel(SESSION_KEY); location.reload(); } })
+                origFetch(API_BASE + '/api/pwa/me', { headers: window.DL_PWA.authHeaders(), cache: 'no-store', signal: AbortSignal.timeout?.(12000) })
+                    .then(function (r) { if (r.status === 401 && readSession()?.token === session.token) { lsDel(SESSION_KEY); location.reload(); } })
                     .catch(function () {})
                     .then(function () { checking = false; });
             }
@@ -81,7 +92,7 @@ if (!inTelegram && session && window.fetch) {
 function logout() {
     var headers = window.DL_PWA.authHeaders();
     lsDel(SESSION_KEY);
-    fetch(API_BASE + '/api/pwa/logout', { method: 'POST', headers: headers })
+    fetchPwa('/api/pwa/logout', { method: 'POST', headers: headers })
         .catch(function () {})
         .then(function () { location.reload(); });
 }
@@ -148,12 +159,13 @@ function el(html) {
 
 /* ======================= ВХОД ======================= */
 var pollTimer = null;
-var pollInFlight = false;
+var pollController = null;
+var startingLogin = false;
 
 function readPending() {
     try {
         var p = JSON.parse(lsGet(PENDING_KEY) || 'null');
-        return p && p.nonce && p.expires_at > Date.now() ? p : null;
+        return p && typeof p.nonce === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(p.nonce) && p.expires_at > Date.now() ? p : null;
     } catch (_) { return null; }
 }
 
@@ -200,29 +212,32 @@ function renderLogin(state, message) {
 }
 
 function startLogin() {
+    if (startingLogin) return;
+    startingLogin = true;
     var btn = document.getElementById('dlp-login-btn');
     if (btn) { btn.disabled = true; btn.textContent = 'Секунду…'; }
-    fetch(API_BASE + '/api/pwa/login/start', {
+    fetchPwa('/api/pwa/login/start', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: '{}'
     })
-        .then(function (r) { return r.json(); })
         .then(function (d) {
             if (!d || !d.ok || !d.nonce) throw new Error((d && d.error) || 'start_failed');
             lsSet(PENDING_KEY, JSON.stringify({
                 nonce: d.nonce,
                 expires_at: Date.now() + (Number(d.expires_in) || 300) * 1000
             }));
+            if (readPending()?.nonce !== d.nonce) throw new Error('storage');
             renderLogin('waiting');
             startPolling();
             location.href = tgLink(d.nonce);
         })
         .catch(function (e) {
+            if (e?.message === 'storage') return renderLogin('idle', 'Разрешите сохранение данных сайта для входа.');
             renderLogin('idle', e && e.message === 'too_many_attempts'
                 ? 'Слишком много попыток. Подождите несколько минут.'
                 : 'Не удалось начать вход. Проверьте интернет и попробуйте ещё раз.');
-        });
+        }).finally(function () { startingLogin = false; });
 }
 
 function startPolling() {
@@ -230,7 +245,12 @@ function startPolling() {
     pollTimer = setInterval(pollLogin, 2500);
     pollLogin();
 }
-function stopPolling() { if (pollTimer) clearInterval(pollTimer); pollTimer = null; }
+function stopPolling() {
+    clearInterval(pollTimer);
+    pollTimer = null;
+    pollController?.abort();
+    pollController = null;
+}
 
 function pollLogin() {
     var pending = readPending();
@@ -240,16 +260,20 @@ function pollLogin() {
         renderLogin('idle', 'Время на подтверждение вышло. Нажмите «Войти через Telegram» ещё раз.');
         return;
     }
-    if (pollInFlight) return;
-    pollInFlight = true;
-    fetch(API_BASE + '/api/pwa/login/poll?nonce=' + encodeURIComponent(pending.nonce))
-        .then(function (r) { return r.json(); })
+    if (pollController || document.hidden) return;
+    const controller = new AbortController();
+    pollController = controller;
+    fetchPwa('/api/pwa/login/poll?nonce=' + encodeURIComponent(pending.nonce), {}, controller)
         .then(function (d) {
-            if (!d) return;
-            if (d.status === 'confirmed' && d.token && d.user) {
+            if (!d || pollController !== controller || readPending()?.nonce !== pending.nonce) return;
+            if (d.status === 'confirmed' && d.token && d.user?.id) {
                 stopPolling();
                 lsDel(PENDING_KEY);
                 lsSet(SESSION_KEY, JSON.stringify({ token: d.token, user: d.user, created_at: Date.now() }));
+                if (readSession()?.token !== d.token) {
+                    renderLogin('idle', 'Не удалось сохранить вход. Проверьте настройки браузера.');
+                    return;
+                }
                 location.reload();
             } else if (d.status === 'rejected') {
                 stopPolling(); lsDel(PENDING_KEY);
@@ -260,7 +284,7 @@ function pollLogin() {
             }
         })
         .catch(function () {})
-        .then(function () { pollInFlight = false; });
+        .finally(function () { if (pollController === controller) pollController = null; });
 }
 
 var visibilityHandlerAttached = false;
