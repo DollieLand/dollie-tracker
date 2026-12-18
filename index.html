@@ -3643,9 +3643,10 @@ function renderOrdersList() {
 }
 
 let ordersLoadInflight = false;
+let ordersLoaded = false;
 
 async function loadOrders(isManualRefresh) {
-  if (ordersLoadInflight && !isManualRefresh) return;
+  if (ordersLoadInflight) return;
   ordersLoadInflight = true;
   const ordersList = document.getElementById('orders-list');
   const refreshBtn = document.getElementById('refresh-btn');
@@ -3664,8 +3665,14 @@ async function loadOrders(isManualRefresh) {
 
   try {
     const data = await apiFetch('/api/user_orders', {}, { timeoutMs: 12000, retries: 1 });
-    ordersCache = data.orders || [];
-    renderOrdersList();
+    if (!data || data.ok === false || !Array.isArray(data.orders)) {
+      throw new Error(data?.error || 'Сервер вернул некорректный список заказов');
+    }
+    const nextOrders = data.orders;
+    const changed = JSON.stringify(nextOrders) !== JSON.stringify(ordersCache);
+    ordersCache = nextOrders;
+    if (changed || !ordersLoaded) renderOrdersList();
+    ordersLoaded = true;
     setTimeout(() => checkReviewPrompt(), isManualRefresh ? 0 : 250);
   } catch (e) {
     console.error('DollieLand: не удалось загрузить заказы —', e);
@@ -9081,7 +9088,9 @@ window.addEventListener('unhandledrejection', (e) => {
   .oc:active{transform:scale(.985)}
   .oc-thumb{flex:none;width:48px;height:48px;border-radius:16px;background:var(--pink-soft);color:var(--pink-accent);display:flex;align-items:center;justify-content:center;overflow:hidden}
   .oc-thumb .icon{width:26px;height:26px;stroke-width:1.5}
-  .oc-thumb img{width:100%;height:100%;object-fit:cover}
+  .oc-thumb{position:relative}
+  .oc-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .16s ease}
+  .oc-thumb img.loaded{opacity:1}
   .oc-main{flex:1;min-width:0}
   .oc-title{font-size:15px;font-weight:800;line-height:1.25;overflow-wrap:anywhere}
   .oc-id{font-size:13px;color:var(--text-secondary);margin-top:3px}
@@ -9250,24 +9259,36 @@ window.addEventListener('unhandledrejection', (e) => {
   window.orderCardHTML = function (o) {
     const step = matchStep(o.status), st = stage(o), ph = orderPhotos(o)[0];
     return `<button type="button" class="oc" onclick="openOrderDetail('${escapeAttr(String(o.id))}')">
-      <span class="oc-thumb">${ph ? `<img src="${escapeAttr(ph)}" alt="" loading="lazy">` : '<svg class="icon"><use href="#icon-package"/></svg>'}</span>
+      <span class="oc-thumb">${ph ? `<svg class="icon"><use href="#icon-package"/></svg><img src="${escapeAttr(ph)}" alt="" loading="lazy" decoding="async" onload="this.classList.add('loaded')" onerror="this.remove()">` : '<svg class="icon"><use href="#icon-package"/></svg>'}</span>
       <span class="oc-main"><div class="oc-title">${escapeHtml(o.title || 'Заказ №' + o.id)}</div>
         <div class="oc-id">№ ${escapeHtml(String(o.id))}</div>
         <div class="oc-st">${ico(st)}${escapeHtml(st === 'done' ? 'Доставлен' : st === 'transit' ? 'В пути' : 'В обработке')}</div>
         <div class="oc-bar"><i style="width:${progressPercent(step)}%"></i></div></span>
       <svg class="icon"><use href="#icon-chevron-right"/></svg></button>`;
   };
-  const baseRender = window.renderOrdersList;
   window.renderOrdersList = function () {
-    baseRender.apply(this, arguments);
     const chips = document.getElementById('ord-chips'), list = document.getElementById('orders-list');
-    if (!chips || !ordersCache.length) { if (chips) chips.innerHTML = ''; return; }
+    if (!list) return;
+    if (!ordersCache.length) {
+      if (chips) chips.innerHTML = '';
+      list.innerHTML = ordersEmptyHTML();
+      const summary = document.getElementById('orders-summary-text');
+      if (summary) summary.textContent = 'Нет заказов';
+      updateProfileStats();
+      return;
+    }
     const cnt = { all: ordersCache.length, proc: 0, transit: 0, done: 0 };
     ordersCache.forEach(o => cnt[stage(o)]++);
-    chips.innerHTML = [['all', 'Все'], ['proc', 'В обработке'], ['transit', 'В пути'], ['done', 'Доставлены']]
+    if (chips) chips.innerHTML = [['all', 'Все'], ['proc', 'В обработке'], ['transit', 'В пути'], ['done', 'Доставлены']]
       .map(([k, n]) => `<button type="button" class="ord-chip ${filter === k ? 'active' : ''}" onclick="setOrdersFilter('${k}')">${n}<span class="n">${cnt[k]}</span></button>`).join('');
     const items = sortedOrders().filter(o => filter === 'all' || stage(o) === filter);
     list.innerHTML = items.length ? items.map(orderCardHTML).join('') : '<div class="empty-state"><h3>Здесь пока пусто</h3></div>';
+    const active = ordersCache.filter(o => matchStep(o.status) < LAST()).length;
+    const summary = document.getElementById('orders-summary-text');
+    if (summary) summary.textContent = active ? `${active} ${pluralize(active, 'активный заказ', 'активных заказа', 'активных заказов')}` : `Все заказы получены (${ordersCache.length})`;
+    stripAfterInsert(list);
+    applySeasonalIcons();
+    updateProfileStats();
   };
   window.setOrdersFilter = k => { filter = k; hapticSelection(); renderOrdersList(); };
   if (ordersCache.length) renderOrdersList();
