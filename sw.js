@@ -1,10 +1,10 @@
 // Кешируем только оболочку этого приложения. Данные пользователей сюда не попадают.
-const VERSION = 'dl-v5';
+const VERSION = 'dl-v6';
 const scope = self.registration.scope;
 const key = path => new URL(path, scope).href;
 const page = key('./index.html');
-const script = key('./pwa.js?v=20261218-1');
-const assets = [script, key('./manifest.webmanifest?v=20261004-1'),
+const script = key('./pwa.js?v=20261219-1');
+const assets = [script, key('./manifest.webmanifest?v=20261219-1'),
   ...['icon-192.png', 'icon-512.png', 'apple-touch-icon.png'].map(name => key('./icons/' + name))];
 
 self.addEventListener('install', event => {
@@ -19,7 +19,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     const names = await caches.keys();
-    await Promise.all(names.filter(name => /^dl-v[1-4]$/.test(name)).map(name => caches.delete(name)));
+    await Promise.all(names.filter(name => /^dl-v[1-5]$/.test(name)).map(name => caches.delete(name)));
     await self.clients.claim();
   })());
 });
