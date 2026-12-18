@@ -108,7 +108,7 @@ if (!inTelegram && 'serviceWorker' in navigator && location.protocol === 'https:
 
 /* ---------- Стили ---------- */
 var css = '' +
-    '.dlp-gate{position:fixed;inset:0;z-index:10001;background:var(--bg,#FFF9FB);display:flex;align-items:center;justify-content:center;' +
+    '.dlp-gate{position:fixed;inset:0;z-index:10001;background:var(--bg,#FCEFF5);display:flex;align-items:center;justify-content:center;' +
     'padding:calc(24px + env(safe-area-inset-top,0px)) 20px calc(24px + env(safe-area-inset-bottom,0px));overflow-y:auto;}' +
     '.dlp-logo{width:84px;height:84px;border-radius:24px;display:block;margin:0 auto 16px;box-shadow:0 10px 28px rgba(231,142,173,.3);}' +
     '.dlp-status{font-size:12.5px;color:var(--text-secondary);line-height:1.5;margin-top:14px;min-height:1em;}' +
