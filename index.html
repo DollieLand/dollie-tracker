@@ -2,20 +2,33 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
+<meta name="theme-color" content="#FCEFF5" id="dl-theme-color">
+<style>
+  :root { --bg:#FCEFF5; background-color:var(--bg); }
+  :root[data-theme="dark"] { --bg:#1C1417; }
+  body, #preloader { background-color:var(--bg); }
+</style>
+<script>
+try {
+  if (localStorage.getItem('dollieland_theme_mode') === 'dark') {
+    document.documentElement.dataset.theme = 'dark';
+    document.getElementById('dl-theme-color').content = '#1C1417';
+  }
+} catch (_) {}
+</script>
 <link rel="preconnect" href="https://dollieland.pythonanywhere.com" crossorigin>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
 <title>DollieLand — Мои заказы</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<link rel="manifest" href="manifest.webmanifest?v=20261004-1">
-<meta name="theme-color" content="#FFF9FB" id="dl-theme-color">
+<link rel="manifest" href="manifest.webmanifest?v=20261219-1">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="DollieLand">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
-<script src="pwa.js?v=20261005-1"></script>
+<script src="pwa.js?v=20261219-1"></script>
 <script>
   window.__dlInstallPrompt = null;
   window.addEventListener('beforeinstallprompt', function (e) {
@@ -26,7 +39,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Fraunces:ital,wght@1,500;1,600&display=swap" media="print" onload="this.media='all'">
 <style>
   :root {
-    --bg: #FFF9FB; --surface: #FFFFFF; --surface-soft: #FDF1F5;
+    --bg: #FCEFF5; --surface: #FFFFFF; --surface-soft: #FDF1F5;
     --pink-soft: #FCE5ED; --pink: #F2B3C7; --pink-accent: #E78EAD;
     --text: #392C31; --text-secondary: #907D84; --border: #F1E3E7;
     --shadow-soft: 0 8px 24px rgba(57, 44, 49, 0.06);
@@ -350,7 +363,7 @@
   .banner-cta { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 700; color: var(--pink-accent); margin-top: 10px; }
   .banner-cta .icon { width: 13px; height: 13px; }
   .banner-image-wrap { width: 108px; flex-shrink: 0; position: relative; background: var(--pink-soft); }
-  .banner-image-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; transition: opacity 0.25s ease; }
+  .banner-image-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .banner-image-wrap img.loaded { opacity: 1; }
   .banner-dots { display: flex; justify-content: center; gap: 6px; margin-bottom: 18px; }
   .banner-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--border); transition: all 0.2s ease; }
@@ -2037,6 +2050,12 @@
 <div class="consent-gate" id="consent-gate" role="dialog" aria-modal="true" aria-label="Согласие с условиями использования">
   <div class="consent-card">
     <div class="consent-icon"><svg class="icon"><use href="#icon-shield"/></svg></div>
+    <section id="consent-retry" hidden>
+      <h2>Не удалось проверить условия</h2>
+      <p class="consent-text" role="status">Проверьте соединение. Если сессия истекла, откройте приложение заново.</p>
+      <button type="button" class="btn btn-primary btn-block" onclick="retryConsent(this)">Повторить проверку</button>
+    </section>
+    <div id="consent-documents">
     <h2>Добро пожаловать в DollieLand!</h2>
     <p class="consent-text">Перед тем как продолжить, пожалуйста, ознакомьтесь с документами, регулирующими использование сервиса.</p>
     <div class="consent-links">
@@ -2058,6 +2077,7 @@
     </div>
     <button type="button" class="btn btn-primary btn-block" id="consent-accept-btn" onclick="acceptConsent()">Принимаю условия</button>
     <p class="consent-footnote">Нажимая «Принимаю условия», вы подтверждаете, что ознакомились с документами выше и согласны с изложенными в них условиями.</p>
+    </div>
   </div>
 </div>
 
@@ -2490,40 +2510,6 @@
 
 </div>
 
-<script id="dl-home-snapshot">
-(function () {
-  var tgu = window.Telegram && Telegram.WebApp && Telegram.WebApp.initDataUnsafe && Telegram.WebApp.initDataUnsafe.user;
-  var uid = tgu?.id || window.DL_PWA?.user?.id;
-  if (!uid) return;
-  var KEY = 'dl_home_snap_v2_' + uid;
-  var home = document.getElementById('tab-home');
-  var restored = false;
-  try {
-    var m = localStorage.getItem('dollieland_theme_mode');
-    if (m) document.documentElement.dataset.theme = m;
-    var s = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (s && s.html && home && Date.now() - s.at < 14 * 864e5) {
-      home.innerHTML = s.html;
-      restored = true;
-      var p = document.getElementById('preloader');
-    }
-  } catch (e) {}
-
-  function save() {
-    try {
-      var bal = document.getElementById('dollie-balance-home');
-      var rec = document.getElementById('rec-grid');
-      if (!home || !bal || bal.textContent.trim() === '—') return;   // не сохраняем пустое
-      if (!rec || !rec.children.length) return;
-      localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), html: home.innerHTML }));
-    } catch (e) {}
-  }
-  [6000, 15000, 40000].forEach(function (t) { setTimeout(save, t); });
-  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') save(); });
-  window.addEventListener('pagehide', save);
-})();
-</script>
-
 <nav class="bottom-nav" aria-label="Основная навигация">
   <button class="nav-item active" data-tab="home" onclick="switchTab('home')" aria-label="Главная">
     <svg class="icon"><use href="#icon-house"/></svg><span>Главная</span>
@@ -2944,14 +2930,14 @@ function getCurrentAppBackground() {
   try {
     return getComputedStyle(document.documentElement)
       .getPropertyValue('--bg')
-      .trim() || '#FFF9FB';
+      .trim() || '#FCEFF5';
   } catch (_) {
-    return '#FFF9FB';
+    return '#FCEFF5';
   }
 }
 
 function syncBrowserThemeColor(color) {
-  const safeColor = (color || getCurrentAppBackground() || '#FFF9FB').trim();
+  const safeColor = (color || getCurrentAppBackground() || '#FCEFF5').trim();
 
   let meta = document.getElementById('dl-theme-color');
   if (!meta) meta = document.querySelector('meta[name="theme-color"]');
@@ -2978,7 +2964,7 @@ function syncBrowserThemeColor(color) {
 }
 
 function syncTelegramChrome(color) {
-  const safeColor = (color || getCurrentAppBackground() || '#FFF9FB').trim();
+  const safeColor = (color || getCurrentAppBackground() || '#FCEFF5').trim();
   syncBrowserThemeColor(safeColor);
   if (!tg) return;
   try { tg.setHeaderColor(safeColor); } catch (_) {}
@@ -2991,9 +2977,9 @@ function syncTelegramChrome(color) {
 syncBrowserThemeColor(getCurrentAppBackground());
 
 if (tg) {
+  syncTelegramChrome(getCurrentAppBackground());
   tg.ready();
   tg.expand();
-  syncTelegramChrome(getCurrentAppBackground());
   let lastVh = '';
   let vhRaf = 0;
   const updateViewportHeight = (e) => {
@@ -3129,8 +3115,10 @@ async function apiFetch(path, params, opts) {
 }
 
 /* Один bootstrap-запрос вместо серии параллельных стартовых запросов. */
-window.__dlBoot = Promise.resolve();
-(function () {
+let bootStarted = false;
+function startBootstrapRequest() {
+  if (bootStarted) return;
+  bootStarted = true;
   if (!userId) return;
   const orig = apiFetch;
   const MAP = {
@@ -3147,7 +3135,12 @@ window.__dlBoot = Promise.resolve();
       if (d && d.ok) parts = d.parts;
     } catch (_) {}
   })();
-  apiFetch = async function (path, params, opts) {
+  // Bootstrap нужен лишь на старте. Не держим ответы в памяти всю сессию.
+  setTimeout(() => {
+    parts = null;
+    if (apiFetch === initialFetch) apiFetch = orig;
+  }, 20000);
+  const initialFetch = async function (path, params, opts) {
     const key = MAP[path];
     if (key && !used.has(key) && Date.now() - t0 < 20000) {
       used.add(key);
@@ -3159,7 +3152,8 @@ window.__dlBoot = Promise.resolve();
     }
     return orig(path, params, opts);
   };
-})();
+  apiFetch = initialFetch;
+}
 
 async function apiPatch(path, body, timeoutMs = 15000) {
   const headers = { 'Content-Type': 'application/json' };
@@ -3170,6 +3164,7 @@ async function apiPatch(path, body, timeoutMs = 15000) {
     const res = await fetch(API_BASE + path, { method: 'PATCH', headers, body: JSON.stringify(body || {}), signal: controller.signal });
     let data = {};
     try { data = await res.json(); } catch (_) {}
+    if (!data || typeof data !== 'object' || Array.isArray(data)) data = { ok: false };
     data.__status = res.status;
     return data;
   } finally {
@@ -3186,6 +3181,7 @@ async function apiPost(path, body, timeoutMs = 15000) {
     const res = await fetch(API_BASE + path, { method: 'POST', headers, body: JSON.stringify(body || {}), signal: controller.signal });
     let data = {};
     try { data = await res.json(); } catch (_) {}
+    if (!data || typeof data !== 'object' || Array.isArray(data)) data = { ok: false };
     data.__status = res.status;
     return data;
   } finally {
@@ -3197,7 +3193,7 @@ function recordMiniAppOpen() {
   if (!userId) return;
   apiPost('/api/me/app-open', {}).catch(() => {});
 }
-setTimeout(recordMiniAppOpen, 6000);
+
 
 // PWA install analytics: record a real installation when the browser fires
 // appinstalled, and also detect launches from an installed standalone PWA.
@@ -3245,19 +3241,37 @@ function setConsentLinks(offerUrl, termsUrl, privacyUrl) {
 async function checkConsent() {
   if (!userId) return true;
   try {
-    const data = await apiFetch('/api/me/consent', {}, { timeoutMs: 10000, retries: 1 });
-    setConsentLinks(data?.offer_url, data?.terms_url, data?.privacy_url);
-    consentAccepted = !!(data?.ok && data.accepted);
-  } catch (e) {
-    console.error('DollieLand: не удалось проверить согласие с условиями —', e);
-    setConsentLinks();
-    consentAccepted = true;
+    const data = await apiFetch('/api/me/consent', {}, {timeoutMs: 6500, retries: 0});
+    if (!data?.ok || typeof data.accepted !== 'boolean') throw new Error('consent');
+    setConsentLinks(data.offer_url, data.terms_url, data.privacy_url);
+    consentAccepted = data.accepted;
+    return consentAccepted;
+  } catch (_) {
+    consentAccepted = false;
+    return null;
   }
-  return consentAccepted;
 }
 
-function showConsentGate() {
-  document.getElementById('consent-gate')?.classList.add('open');
+async function retryConsent(button) {
+  if (button.disabled) return;
+  button.disabled = true;
+  button.textContent = 'Проверяем…';
+  try {
+    const accepted = await checkConsent();
+    if (accepted) {
+      hideConsentGate();
+      continueBootstrapAfterConsent();
+    } else showConsentGate(accepted === null);
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Повторить проверку';
+  }
+}
+
+function showConsentGate(failed = false) {
+  document.getElementById('consent-retry').hidden = !failed;
+  document.getElementById('consent-documents').hidden = failed;
+  document.getElementById('consent-gate').classList.add('open');
 }
 function hideConsentGate() {
   document.getElementById('consent-gate')?.classList.remove('open');
@@ -3296,10 +3310,9 @@ async function acceptConsent() {
   if (btn) { btn.disabled = true; btn.textContent = 'Секунду…'; }
   try {
     const res = await apiPost('/api/me/consent', {});
-    if (res?.ok) {
+    if (res?.ok && res.accepted === true) {
       hapticNotification('success');
       consentAccepted = true;
-      try { localStorage.setItem('dl_consent_ok_' + userId, '1'); } catch (_) {}
       hideConsentGate();
       continueBootstrapAfterConsent();
     } else {
@@ -3378,6 +3391,7 @@ function openSheet(id) {
   const sheetEl = document.getElementById('sheet-' + id);
   if (!sheetEl) return;
   if (currentOpenSheetId === id) return;
+  if (currentOpenSheetId === 'review') resetReviewPhotos();
   document.querySelectorAll('.bottom-sheet.open').forEach(s => {
     s.classList.remove('open');
     resetSheetGeometry(s);
@@ -3397,6 +3411,7 @@ function resetSheetGeometry(sheetEl) {
 }
 
 function closeSheet() {
+  if (currentOpenSheetId === 'review') resetReviewPhotos();
   document.querySelectorAll('.bottom-sheet.open').forEach(s => {
     s.classList.remove('open');
     resetSheetGeometry(s);
@@ -3483,22 +3498,34 @@ const ORDERS_SORT_OPTIONS = [
 ];
 let ordersSort = 'newest';
 
+function orderMillis(order) {
+  for (const raw of [order.created_at, order.created_date]) {
+    if (!raw) continue;
+    const ru = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(String(raw).trim());
+    if (ru) {
+      const [, d, m, y] = ru.map(Number);
+      const date = new Date(y, m - 1, d);
+      if (date.getMonth() === m - 1 && date.getDate() === d) return date.getTime();
+    } else {
+      const ts = Date.parse(raw);
+      if (Number.isFinite(ts)) return ts;
+    }
+  }
+  return null;
+}
+
 function sortedOrders() {
   const list = [...ordersCache];
   const lastStep = STATUS_STEPS.length - 1;
-  if (ordersSort === 'newest') list.sort((a, b) => String(b.id).localeCompare(String(a.id)));
-  else if (ordersSort === 'oldest') list.sort((a, b) => String(a.id).localeCompare(String(b.id)));
-  else if (ordersSort === 'completed') list.sort((a, b) => {
-    const aDone = matchStep(a.status) === lastStep ? 1 : 0;
-    const bDone = matchStep(b.status) === lastStep ? 1 : 0;
-    if (aDone !== bDone) return bDone - aDone;
-    return String(b.id).localeCompare(String(a.id));
-  });
-  else if (ordersSort === 'active') list.sort((a, b) => {
-    const aActive = matchStep(a.status) < lastStep ? 1 : 0;
-    const bActive = matchStep(b.status) < lastStep ? 1 : 0;
-    if (aActive !== bActive) return bActive - aActive;
-    return String(b.id).localeCompare(String(a.id));
+  const times = new Map(list.map(o => [o, orderMillis(o)]));
+  list.sort((a, b) => {
+    if (ordersSort === 'completed' || ordersSort === 'active') {
+      const diff = Number(matchStep(a.status) === lastStep) - Number(matchStep(b.status) === lastStep);
+      if (diff) return ordersSort === 'active' ? diff : -diff;
+    }
+    const ta = times.get(a), tb = times.get(b);
+    if (ta == null || tb == null) return Number(ta == null) - Number(tb == null);
+    return ordersSort === 'oldest' ? ta - tb : tb - ta;
   });
   return list;
 }
@@ -3743,9 +3770,7 @@ function updateProfileStats() {
   const firstOrderEl = document.getElementById('profile-first-order');
   if (firstOrderEl) {
     const dates = ordersCache
-      .map(o => o.created_at || o.created_date || '')
-      .filter(Boolean)
-      .map(v => ({ raw: v, ts: new Date(v).getTime() }))
+      .map(o => ({ raw: String(o.created_date || o.created_at || ''), ts: orderMillis(o) }))
       .filter(v => Number.isFinite(v.ts));
     if (dates.length) {
       dates.sort((a, b) => a.ts - b.ts);
@@ -3762,7 +3787,7 @@ function updateProfileStats() {
 
 /* Theme */
 let themeConfig = { theme: null };
-let themeMode = 'light';
+let themeMode = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
 
 const CSS_VAR_MAP = {
   background: '--bg',
@@ -3793,16 +3818,18 @@ function applySeasonalIcons() {
 
 function applyTheme() {
   const mode = (themeMode === 'dark') ? 'dark' : 'light';
-  const colors = (themeConfig.theme && themeConfig.theme['colors_' + mode]) || null;
+  const colors = { ...(themeConfig.theme?.['colors_' + mode] || {}) };
+  if (mode === 'light' && activeThemeSlug() === 'standard' &&
+      (!colors.background || /^#fff9fb$/i.test(colors.background))) colors.background = '#FCEFF5';
   const root = document.documentElement;
   root.dataset.theme = mode;
   root.dataset.seasonalTheme = activeThemeSlug();
-  if (colors) {
-    Object.entries(CSS_VAR_MAP).forEach(([field, cssVar]) => {
-      if (colors[field]) root.style.setProperty(cssVar, colors[field]);
-    });
-    if (colors.accent) root.style.setProperty('--pink-accent', colors.accent);
-  }
+  Object.entries(CSS_VAR_MAP).forEach(([field, cssVar]) => {
+    if (colors[field]) root.style.setProperty(cssVar, colors[field]);
+    else root.style.removeProperty(cssVar);
+  });
+  if (colors.accent) root.style.setProperty('--pink-accent', colors.accent);
+  else root.style.removeProperty('--pink-accent');
   const appliedBackground = colors?.background || getCurrentAppBackground();
   syncTelegramChrome(appliedBackground);
   renderThemeOptionsList();
@@ -3813,14 +3840,16 @@ function applyTheme() {
   if (loyaltyTxCache.length) renderHistoryList();
 }
 
+let themeRevision = 0;
 async function loadThemeConfig() {
+  const revision = themeRevision;
   try {
     const [activeRes, prefRes] = await Promise.all([
       apiFetch('/api/theme/active', {}, { timeoutMs: 8000, retries: 1 }),
       userId ? apiFetch('/api/me/theme_preference', {}, { timeoutMs: 8000, retries: 1 }) : Promise.resolve(null),
     ]);
     if (activeRes?.ok) themeConfig = { theme: activeRes.theme };
-    if (prefRes?.ok && (prefRes.mode === 'light' || prefRes.mode === 'dark')) themeMode = prefRes.mode;
+    if (revision === themeRevision && prefRes?.ok && (prefRes.mode === 'light' || prefRes.mode === 'dark')) themeMode = prefRes.mode;
   } catch (e) {
     console.error('DollieLand: не удалось загрузить конфиг темы —', e);
   }
@@ -3849,6 +3878,7 @@ function renderThemeOptionsList() {
 async function selectThemeMode(mode) {
   if (mode === themeMode) return;
   hapticSelection();
+  themeRevision++;
   themeMode = mode;
   applyTheme();
   if (!userId) return;
@@ -3960,6 +3990,87 @@ function renderThemeDecorations() {
   }
 }
 
+// Preserve the decoded image when only a price, caption or badge changed.
+function previewAttributes(url, width) {
+  const thumb = window.dlThumbUrl?.(url, width);
+  const original = escapeAttr(url);
+  return thumb ? `src="${escapeAttr(thumb)}" data-dl-orig="${original}"` : `src="${original}"`;
+}
+
+function keepMedia(previous, next) {
+  const pools = new Map();
+  for (const img of previous.querySelectorAll('img[src]')) {
+    const key = img.dataset.dlOrig || img.getAttribute('src');
+    if (!pools.has(key)) pools.set(key, []);
+    pools.get(key).push(img);
+  }
+  for (const img of next.querySelectorAll('img[src]')) {
+    const old = pools.get(img.dataset.dlOrig || img.getAttribute('src'))?.shift();
+    if (old && old.className === img.className && old.alt === img.alt && old.getAttribute('onclick') === img.getAttribute('onclick')) {
+      img.replaceWith(old);
+    }
+  }
+}
+
+function renderMediaCards(container, html) {
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  const old = new Map(Array.from(container.children, (node, i) => [node.dataset.mediaKey ?? 'slot-' + i, node]));
+  let cursor = container.firstElementChild;
+  Array.from(template.content.children).forEach((item, i) => {
+    const key = item.dataset.mediaKey ?? 'slot-' + i;
+    const prev = old.get(key);
+    old.delete(key);
+    const markup = item.outerHTML;
+    if (prev?.mediaMarkup === markup) {
+      if (prev === cursor) cursor = cursor.nextElementSibling;
+      else container.insertBefore(prev, cursor);
+      return;
+    }
+    item.mediaMarkup = markup;
+    container.insertBefore(item, cursor);
+    if (prev) {
+      keepMedia(prev, item);
+      if (cursor === prev) cursor = prev.nextElementSibling;
+      prev.remove();
+    }
+  });
+  old.forEach(node => node.remove());
+}
+
+// Leave the previous picture visible while a replacement for the same order decodes.
+const pendingOrderImages = new WeakMap();
+function updateOrderImage(current, next) {
+  pendingOrderImages.delete(current);
+  const old = current.querySelector('img'), img = next.querySelector('img');
+  if (old && img && old.getAttribute('src') === img.getAttribute('src')) {
+    const count = next.querySelector('.cnt');
+    const before = current.querySelector('.cnt');
+    if (!count) before?.remove();
+    else if (!before) current.append(count);
+    else before.textContent = count.textContent;
+    return;
+  }
+  if (!old?.naturalWidth || !img) { current.replaceWith(next); return; }
+  const probe = new Image();
+  pendingOrderImages.set(current, probe);
+  probe.onload = async () => {
+    try { await probe.decode?.(); } catch (_) {}
+    if (!current.isConnected || pendingOrderImages.get(current) !== probe || !probe.naturalWidth) return;
+    pendingOrderImages.delete(current);
+    probe.alt = img.alt;
+    img.replaceWith(probe);
+    current.replaceWith(next);
+  };
+  probe.onerror = () => {
+    if (current.isConnected && pendingOrderImages.get(current) === probe) {
+      pendingOrderImages.delete(current);
+      current.replaceWith(next);
+    }
+  };
+  probe.src = img.getAttribute('src');
+}
+
 /* Banners */
 let bannersCache = [];
 let bannerScrollTimeout = null;
@@ -3972,7 +4083,7 @@ async function loadBanners() {
     if (!data.ok) throw new Error('bad response');
     bannersCache = (data.banners || []).map(b => ({ ...b, image_url: assetUrl(b.image_url) }));
     renderBanners();
-  } catch (e) { section.hidden = true; }
+  } catch (e) { if (!section.querySelector('.banner-card')) section.hidden = true; }
 }
 
 function renderBanners() {
@@ -3999,12 +4110,11 @@ function bannerCardHTML(banner, idx) {
   const subtitle = escapeHtml(banner.subtitle || '');
   const btnText = escapeHtml(banner.button_text || 'Смотреть');
   const hasLink = !!banner.link;
-  const imgUrl = escapeAttr(banner.image_url || '');
   const imageHTML = banner.image_url
-    ? `<div class="banner-image-wrap"><img src="${imgUrl}" alt="" loading="lazy" decoding="async" onload="this.classList.add('loaded')" onerror="handleBannerImgError(this, ${idx})"></div>`
+    ? `<div class="banner-image-wrap"><img ${previewAttributes(banner.image_url, 480)} alt="" loading="lazy" decoding="async" onerror="handleBannerImgError(this, ${idx})"></div>`
     : '';
   return `
-    <div class="banner-card" ${hasLink ? `onclick="openBannerLink(${idx})"` : ''}>
+    <div class="banner-card" data-media-key="${escapeAttr(banner.id ?? idx)}" ${hasLink ? `onclick="openBannerLink(${idx})"` : ''}>
       <div class="banner-card-text">
         <div>
           <span class="banner-eyebrow">DollieLand</span>
@@ -4022,7 +4132,7 @@ function handleBannerImgError(imgEl, idx) {
   const baseSrc = bannersCache[idx]?.image_url;
   if (attempts < 2 && baseSrc) {
     imgEl.dataset.retry = String(attempts + 1);
-    setTimeout(() => { imgEl.src = baseSrc + (baseSrc.includes('?') ? '&' : '?') + '_retry=' + Date.now(); }, 700 * (attempts + 1));
+    setTimeout(() => { if (!imgEl.isConnected || bannersCache[idx]?.image_url !== baseSrc) return; imgEl.src = baseSrc + (baseSrc.includes('?') ? '&' : '?') + '_retry=' + Date.now(); }, 700 * (attempts + 1));
   }
 }
 
@@ -4074,8 +4184,11 @@ function formatFullDate(iso) {
   const d = new Date(iso);
   return isNaN(d.getTime()) ? '' : `${d.getDate()} ${RU_MONTHS_GEN[d.getMonth()]} ${d.getFullYear()}`;
 }
+const numberAnimations = new WeakMap();
 function animateNumber(el, to) {
   if (!el) return;
+  if (numberAnimations.has(el)) cancelAnimationFrame(numberAnimations.get(el));
+  numberAnimations.delete(el);
   const from = parseInt(el.textContent, 10);
   const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (prefersReduced || isNaN(from) || from === to) { el.textContent = to; return; }
@@ -4083,17 +4196,19 @@ function animateNumber(el, to) {
   function step(now) {
     const p = Math.min((now - start) / duration, 1);
     el.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - p, 3)));
-    if (p < 1) requestAnimationFrame(step);
-    else el.textContent = to;
+    if (p < 1 && el.isConnected) numberAnimations.set(el, requestAnimationFrame(step));
+    else { numberAnimations.delete(el); el.textContent = to; }
   }
-  requestAnimationFrame(step);
+  numberAnimations.set(el, requestAnimationFrame(step));
 }
 
+let loyaltyRevision = 0;
 async function loadLoyalty() {
-  if (!userId) return;
+  if (!userId || !consentAccepted) return;
+  const revision = ++loyaltyRevision;
   try {
     const data = await apiFetch('/api/me/loyalty', {}, { timeoutMs: 10000, retries: 1 });
-    if (data.ok) {
+    if (revision === loyaltyRevision && data?.ok && Number.isFinite(data.balance)) {
       loyaltyBalance = data.balance;
       loyaltyRewards = data.rewards || {};
       firstOrderCompleted = !!data.first_order_completed;
@@ -4104,6 +4219,7 @@ async function loadLoyalty() {
 }
 
 function updateLoyaltyBalanceUI() {
+  ++loyaltyRevision;
   const balance = loyaltyBalance ?? 0;
   animateNumber(document.getElementById('dollie-balance-home'), balance);
   animateNumber(document.getElementById('dollie-balance-profile'), balance);
@@ -4341,22 +4457,24 @@ async function openNotificationsSheet() {
   openSheet('notifications');
   await loadNotifications(true);
 }
+let notificationsRevision = 0;
 async function loadNotifications(markRead) {
+  const revision = ++notificationsRevision;
   const dot = document.getElementById('notif-dot');
   const content = document.getElementById('notifications-content');
   if (!userId) { if (content) content.innerHTML = notificationsEmptyHTML(); return; }
   try {
     const data = await apiFetch('/api/me/notifications', { limit: 30 }, { timeoutMs: 10000, retries: 1 });
-    if (!data.ok) throw new Error('bad response');
-    const items = data.notifications || [];
+    if (revision !== notificationsRevision || !data?.ok || !Array.isArray(data.notifications)) return;
+    const items = data.notifications.filter(Boolean);
     if (dot) dot.hidden = !(data.unread_count > 0);
     if (content) {
       content.innerHTML = items.length ? items.map(notificationRowHTML).join('') : notificationsEmptyHTML();
       stripAfterInsert(content);
     }
-    if (markRead && data.unread_count > 0) {
-      apiPost('/api/me/notifications/read', {}).catch(() => {});
-      if (dot) dot.hidden = true;
+    if ((markRead || currentOpenSheetId === 'notifications') && data.unread_count > 0) {
+      const result = await apiPost('/api/me/notifications/read', {});
+      if (revision === notificationsRevision && result?.ok && dot) dot.hidden = true;
     }
   } catch (e) {}
 }
@@ -4534,7 +4652,7 @@ function reviewPhotoGridHTML(review, source) {
   return `<div class="review-photos">
     ${shown.map((url, i) => `
       <button type="button" class="review-photo-thumb" onclick="openPhotoLightbox('${escapeAttr(src)}', ${Number(review.id) || 0}, ${i})">
-        <img src="${escapeAttr(url)}" alt="" loading="eager" fetchpriority="high" decoding="async" onerror="this.onerror=null;this.src=this.src+(this.src.includes('?')?'&':'?')+'dl_retry=1'">
+        <img ${previewAttributes(url, 320)} alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src=this.src+(this.src.includes('?')?'&':'?')+'dl_retry=1'">
         ${i === 2 && photos.length > 3 ? `<span class="review-photo-more">+${photos.length - 3}</span>` : ''}
       </button>`).join('')}
   </div>`;
@@ -4660,7 +4778,7 @@ function renderAllPhotosGallery() {
       <div class="reviews-photos-grid">
         ${allPhotos.map((p, i) => `
           <button class="reviews-photo-cell" onclick="openPhotoLightbox('allPhotos', 0, ${i})">
-            <img src="${escapeAttr(p.url)}" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src=this.src+(this.src.includes('?')?'&':'?')+'dl_retry=1'">
+            <img ${previewAttributes(p.url, 320)} alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src=this.src+(this.src.includes('?')?'&':'?')+'dl_retry=1'">
           </button>`).join('')}
       </div>
     </div>`;
@@ -4746,9 +4864,14 @@ function computeReviewsFingerprint(publicData, mine, eligible) {
 }
 
 let reviewsLoadInflight = false;
+let reviewsRevision = 0;
+let reviewsPendingSort = '';
+let reviewsLoadedSort = '';
 async function loadReviews(isManual = false, opts = {}) {
   const { silentIfSame = false } = opts;
-  if (reviewsLoadInflight) return;
+  if (reviewsLoadInflight && reviewsPendingSort === reviewSort && !isManual && !opts.force) return;
+  const revision = ++reviewsRevision;
+  reviewsPendingSort = reviewSort;
   reviewsLoadInflight = true;
   const content = document.getElementById('reviews-content');
   const btn = document.getElementById('reviews-refresh-btn');
@@ -4766,7 +4889,11 @@ async function loadReviews(isManual = false, opts = {}) {
       userId ? apiFetch('/api/me/reviews', {}, {timeoutMs: 10000, retries: 1}) : Promise.resolve({ok:true, reviews:[]}),
       userId ? apiFetch('/api/me/reviewable_orders', {}, {timeoutMs: 10000, retries: 1}) : Promise.resolve({ok:true, orders:[]}),
     ]);
-    if (!publicData?.ok) throw new Error('reviews');
+    if (revision !== reviewsRevision) return;
+    const validList = list => Array.isArray(list) && list.every(row => row?.id != null);
+    if (!publicData?.ok || !validList(publicData.reviews) || !mineData?.ok ||
+        !validList(mineData.reviews) || !eligibleData?.ok || !validList(eligibleData.orders)) throw new Error('reviews');
+    reviewsLoadedSort = reviewSort;
 
     const newFingerprint = computeReviewsFingerprint(publicData, mineData, eligibleData);
     const sortChanged = (publicData.sort || 'newest') !== reviewSort;
@@ -4787,13 +4914,16 @@ async function loadReviews(isManual = false, opts = {}) {
     renderReviewsPage(publicData);
     updateMyReviewsBadge();
   } catch (e) {
+    if (revision !== reviewsRevision) return;
     if (!reviewsLoadedOnce) {
       content.innerHTML = `<div class="empty-state"><h3>Не удалось загрузить отзывы</h3><p>Проверьте соединение и попробуйте ещё раз.</p><button class="btn btn-primary" onclick="loadReviews(true)">Повторить</button></div>`;
     } else showToast('Не удалось обновить отзывы');
   } finally {
-    btn?.classList.remove('spinning');
-    btn?.removeAttribute('disabled');
-    reviewsLoadInflight = false;
+    if (revision === reviewsRevision) {
+      btn?.classList.remove('spinning');
+      btn?.removeAttribute('disabled');
+      reviewsLoadInflight = false;
+    }
   }
 }
 
@@ -4870,7 +5000,7 @@ function renderMyReviewsList() {
         <div class="my-review-stars">${[1,2,3,4,5].map(i => `<svg class="icon ${i > Number(r.rating || 0) ? 'off' : ''}"><use href="#icon-star"/></svg>`).join('')}</div>
         ${r.text ? `<div class="my-review-text">${escapeHtml(r.text)}</div>` : ''}
         ${(r.photos && r.photos.length) ? `<div class="my-review-photos">
-          ${r.photos.slice(0, 8).map((url, i) => `<img src="${escapeAttr(url)}" alt="" loading="eager" fetchpriority="high" decoding="async" onerror="this.onerror=null;this.src=this.src+(this.src.includes('?')?'&':'?')+'dl_retry=1'" onclick="openPhotoLightbox('myReviews', ${Number(r.id) || 0}, ${i})">`).join('')}
+          ${r.photos.slice(0, 8).map((url, i) => `<img ${previewAttributes(url, 320)} alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src=this.src+(this.src.includes('?')?'&':'?')+'dl_retry=1'" onclick="openPhotoLightbox('myReviews', ${Number(r.id) || 0}, ${i})">`).join('')}
         </div>` : ''}
         <div style="font-size:10.5px;color:var(--text-secondary);margin-top:8px;">${r.is_anonymous ? 'Опубликован как анонимный' : 'Опубликован под вашим именем'}</div>
       </div>`).join('')}
@@ -5186,12 +5316,17 @@ function renderLightbox() {
   const counter = document.getElementById('photo-lightbox-counter');
   if (!track) return;
   const { photos, index } = lightboxState;
-  track.innerHTML = photos.map(p => `
-    <div class="photo-lightbox-slide"><img src="${escapeAttr(p.url)}" alt="" loading="eager" decoding="async"></div>
-  `).join('');
-  track.style.transition = 'none';
-  track.style.transform = `translate3d(-${index * 100}%, 0, 0)`;
-  requestAnimationFrame(() => { track.style.transition = ''; });
+  const signature = JSON.stringify(photos.map(p => p.url));
+  if (track.photoSignature !== signature) {
+    track.photoSignature = signature;
+    const slides = document.createDocumentFragment();
+    for (const photo of photos) {
+      const slide = document.createElement('div');
+      slide.className = 'photo-lightbox-slide';
+      slides.append(slide);
+    }
+    track.replaceChildren(slides);
+  }
   if (counter) counter.textContent = `${index + 1}/${photos.length}`;
   updateLightboxBottom();
 }
@@ -5237,71 +5372,35 @@ function closePhotoLightbox() {
   document.getElementById('photo-lightbox')?.classList.remove('open');
   lightboxOpen = false;
   lightboxState = { photos: [], index: 0, source: 'reviews', reviewId: null };
+  setTimeout(() => {
+    const track = document.getElementById('photo-lightbox-track');
+    if (!lightboxOpen && track) { track.replaceChildren(); track.photoSignature = null; }
+  }, 350);
   syncBackButton();
 }
 
-(function setupLightboxSwipe() {
-  const viewport = document.getElementById('photo-lightbox-viewport');
-  const track = document.getElementById('photo-lightbox-track');
-  if (!viewport || !track) return;
-  let startX = 0, startY = 0, deltaX = 0, dragging = false, isHorizontal = null;
-
-  function onStart(clientX, clientY) {
-    if (!lightboxState.photos.length) return;
-    dragging = true; startX = clientX; startY = clientY; deltaX = 0; isHorizontal = null;
-    track.classList.add('dragging');
-  }
-  function onMove(clientX, clientY) {
-    if (!dragging) return;
-    const dx = clientX - startX;
-    const dy = clientY - startY;
-    if (isHorizontal === null && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) {
-      isHorizontal = Math.abs(dx) > Math.abs(dy);
-    }
-    if (!isHorizontal) return;
-    deltaX = dx;
-    const base = -lightboxState.index * viewport.clientWidth;
-    track.style.transform = `translate3d(${base + deltaX}px, 0, 0)`;
-  }
-  function onEnd() {
-    if (!dragging) return;
-    dragging = false;
-    track.classList.remove('dragging');
-    if (isHorizontal) {
-      const threshold = viewport.clientWidth * 0.18;
-      if (deltaX < -threshold && lightboxState.index < lightboxState.photos.length - 1) lightboxState.index++;
-      else if (deltaX > threshold && lightboxState.index > 0) lightboxState.index--;
-      const counter = document.getElementById('photo-lightbox-counter');
-      if (counter) counter.textContent = `${lightboxState.index + 1}/${lightboxState.photos.length}`;
-      updateLightboxBottom();
-      track.style.transition = '';
-      track.style.transform = `translate3d(-${lightboxState.index * 100}%, 0, 0)`;
-      hapticSelection();
-    }
-    deltaX = 0;
-  }
-  viewport.addEventListener('touchstart', e => { if (e.touches.length === 1) onStart(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
-  viewport.addEventListener('touchmove', e => { if (e.touches.length === 1) onMove(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
-  viewport.addEventListener('touchend', onEnd);
-  viewport.addEventListener('touchcancel', onEnd);
-  let mouseDown = false;
-  viewport.addEventListener('mousedown', e => { mouseDown = true; onStart(e.clientX, e.clientY); });
-  window.addEventListener('mousemove', e => { if (mouseDown) onMove(e.clientX, e.clientY); });
-  window.addEventListener('mouseup', () => { if (mouseDown) { mouseDown = false; onEnd(); } });
-})();
-
 /* Review form */
+let reviewFormRevision = 0;
+let reviewPhotosBusy = false;
+function resetReviewPhotos() {
+  ++reviewFormRevision;
+  reviewPhotosBusy = false;
+  for (const item of selectedReviewPhotoFiles) URL.revokeObjectURL(item.url);
+  selectedReviewPhotoFiles = [];
+}
+
 async function openReviewSheet(orderId = null, opts = {}) {
   const { skipFetch = false, orderHint = null } = opts;
+  if (reviewSubmitInFlight) { showToast('Отзыв ещё публикуется'); return; }
   openSheet('review');
+  resetReviewPhotos();
+  const revision = reviewFormRevision;
   selectedReviewOrderId = orderId;
   selectedReviewRating = 0;
-  selectedReviewPhotoFiles = [];
-  reviewSubmitInFlight = false;
   const body = document.getElementById('review-sheet-body');
   if (!body) return;
   body.innerHTML = reviewSkeletonHTML(2);
-  if (!userId) return;
+  if (!userId) { body.textContent = 'Войдите через Telegram, чтобы оставить отзыв.'; return; }
 
   if (skipFetch && orderId) {
     const order = orderHint || { id: orderId, title: '', received_at: null };
@@ -5312,8 +5411,9 @@ async function openReviewSheet(orderId = null, opts = {}) {
 
   try {
     const data = await apiFetch('/api/me/reviewable_orders', {}, {timeoutMs: 10000, retries: 1});
-    if (!data.ok) throw new Error('bad response');
-    reviewableOrdersCache = data.orders || [];
+    if (revision !== reviewFormRevision) return;
+    if (!data?.ok || !Array.isArray(data.orders)) throw new Error('bad response');
+    reviewableOrdersCache = data.orders.filter(o => o?.id != null);
     if (selectedReviewOrderId && !reviewableOrdersCache.some(o => String(o.id) === String(selectedReviewOrderId))) {
       selectedReviewOrderId = null;
     }
@@ -5325,6 +5425,7 @@ async function openReviewSheet(orderId = null, opts = {}) {
       renderReviewForm();
     } else renderReviewOrderPicker();
   } catch (e) {
+    if (revision !== reviewFormRevision) return;
     body.innerHTML = `<div class="empty-state" style="padding-top:8px;"><h3>Не удалось загрузить заказы</h3><button class="btn btn-secondary" onclick="openReviewSheet()">Повторить</button></div>`;
   }
 }
@@ -5342,7 +5443,6 @@ function renderReviewOrderPicker() {
 function selectReviewOrder(orderId) {
   selectedReviewOrderId = orderId;
   selectedReviewRating = 0;
-  selectedReviewPhotoFiles = [];
   hapticSelection();
   renderReviewForm();
 }
@@ -5369,7 +5469,7 @@ function renderReviewForm() {
   if (!order) return;
   const draft = loadReviewDraft(order.id);
   selectedReviewRating = Number(draft.rating || 0);
-  selectedReviewPhotoFiles = [];
+  resetReviewPhotos();
   body.innerHTML = `
     <div class="dollie-section-title">${escapeHtml(order.title || ('Заказ №' + order.id))}</div>
     <div style="font-size:10.5px;color:var(--text-secondary);margin-top:-10px;margin-bottom:10px">Заказ №${escapeHtml(String(order.id))}</div>
@@ -5445,8 +5545,8 @@ async function compressReviewImage(file) {
   canvas.width = Math.max(1, Math.round(bitmap.width * scale));
   canvas.height = Math.max(1, Math.round(bitmap.height * scale));
   const ctx = canvas.getContext('2d', {alpha:false});
-  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close?.();
+  try { ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height); }
+  finally { bitmap.close?.(); }
   const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .86));
   if (!blob) throw new Error('photo_processing_failed');
   return new File([blob], `dollie-review-${Date.now()}-${Math.random().toString(16).slice(2)}.jpg`, {type:'image/jpeg'});
@@ -5460,14 +5560,25 @@ async function onReviewPhotoChange(e) {
   const remaining = REVIEW_MAX_PHOTOS - selectedReviewPhotoFiles.length;
   if (incoming.length > remaining) showToast(`Можно добавить максимум ${REVIEW_MAX_PHOTOS} фото`);
   const files = incoming.slice(0, remaining);
-  for (const file of files) {
-    try {
-      const compressed = await compressReviewImage(file);
-      selectedReviewPhotoFiles.push({file: compressed, url: URL.createObjectURL(compressed)});
-      renderReviewPhotoPreviews();
-    } catch (err) {
-      showToast(err?.message === 'photo_too_large' ? 'Фото слишком большое' : 'Не удалось обработать фото');
+  if (reviewPhotosBusy || reviewSubmitInFlight) return;
+  const revision = reviewFormRevision;
+  reviewPhotosBusy = true;
+  input.disabled = true;
+  try {
+    for (const file of files) {
+      try {
+        const compressed = await compressReviewImage(file);
+        if (revision !== reviewFormRevision) return;
+        selectedReviewPhotoFiles.push({file: compressed, url: URL.createObjectURL(compressed)});
+      } catch (err) {
+        if (revision !== reviewFormRevision) return;
+        showToast(err?.message === 'photo_too_large' ? 'Фото слишком большое' : 'Не удалось обработать фото');
+      }
     }
+    renderReviewPhotoPreviews();
+  } finally {
+    if (revision === reviewFormRevision) reviewPhotosBusy = false;
+    input.disabled = false;
   }
 }
 
@@ -5509,31 +5620,35 @@ async function submitReview(event) {
   event?.preventDefault?.();
   event?.stopPropagation?.();
   if (reviewSubmitInFlight) return;
+  if (reviewPhotosBusy) { showToast('Дождитесь обработки фото'); return; }
   if (!selectedReviewOrderId) { showToast('Выберите заказ'); return; }
   if (!selectedReviewRating) { showToast('Поставьте оценку'); hapticNotification('warning'); return; }
 
   reviewSubmitInFlight = true;
-
+  const submittedId = selectedReviewOrderId;
+  const revision = reviewFormRevision;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 60000);
   const textEl = document.getElementById('review-text-input');
   const text = textEl?.value.trim() || '';
   const isAnonymous = document.querySelector('input[name="review-anon"]:checked')?.value === 'anonymous';
   const btn = document.getElementById('review-submit-btn');
   if (btn) { btn.disabled = true; btn.innerHTML = '<svg class="icon" style="width:16px;height:16px"><use href="#icon-refresh"/></svg> Публикуем…'; }
 
-  saveReviewDraft();
-
-  const fd = new FormData();
-  fd.append('order_id', selectedReviewOrderId);
-  fd.append('rating', String(selectedReviewRating));
-  fd.append('text', text);
-  fd.append('is_anonymous', isAnonymous ? 'true' : 'false');
-  selectedReviewPhotoFiles.forEach(item => fd.append('photos', item.file, item.file.name));
-
-  const headers = {};
-  Object.assign(headers, sessionHeaders());
-
   try {
-    const res = await fetch(API_BASE + '/api/me/reviews', {method:'POST', headers, body: fd});
+    saveReviewDraft();
+
+    const fd = new FormData();
+    fd.append('order_id', selectedReviewOrderId);
+    fd.append('rating', String(selectedReviewRating));
+    fd.append('text', text);
+    fd.append('is_anonymous', isAnonymous ? 'true' : 'false');
+    selectedReviewPhotoFiles.forEach(item => fd.append('photos', item.file, item.file.name));
+
+    const headers = {};
+    Object.assign(headers, sessionHeaders());
+
+    const res = await fetch(API_BASE + '/api/me/reviews', {method:'POST', headers, body: fd, signal: controller.signal});
     let data = {};
     const rawResponse = await res.text();
     try { data = rawResponse ? JSON.parse(rawResponse) : {}; } catch (_) {
@@ -5559,9 +5674,8 @@ async function submitReview(event) {
       return;
     }
 
-    clearReviewDraft(selectedReviewOrderId);
-    selectedReviewPhotoFiles.forEach(item => item.url && URL.revokeObjectURL(item.url));
-    selectedReviewPhotoFiles = [];
+    clearReviewDraft(submittedId);
+    if (revision === reviewFormRevision) resetReviewPhotos();
     hapticNotification('success');
     const awarded = Number(data.review?.awarded_amount || 0);
     document.getElementById('review-sheet-body').innerHTML = `
@@ -5576,12 +5690,13 @@ async function submitReview(event) {
     reviewableOrdersCache = reviewableOrdersCache.filter(o => String(o.id) !== String(selectedReviewOrderId));
     selectedReviewOrderId = null;
     reviewsRenderFingerprint = '';
-    await loadReviews(false);
+    await loadReviews(false, {force: true});
   } catch (e) {
     showToast('Не удалось отправить отзыв. Текст сохранён — попробуйте ещё раз.');
     hapticNotification('error');
     if (btn) { btn.disabled = false; btn.innerHTML = '<svg class="icon" style="width:16px;height:16px"><use href="#icon-send"/></svg> Повторить публикацию'; }
   } finally {
+    clearTimeout(timer);
     reviewSubmitInFlight = false;
   }
 }
@@ -5902,9 +6017,13 @@ async function openCatalogProduct(productId) {
   const listItem = catalogCache.find(p => String(p.id) === id);
   const entry = catalogDetailCache.get(id);
   const shown = entry?.product || listItem;
-
+  const keepDetail = content.dataset.pid === id && shown && content.querySelector('.cat-gallery.detail') &&
+    content.dataset.rendered === catalogDetailSig(shown, true);
   content.dataset.pid = id;
-  content.innerHTML = shown ? catalogDetailHTML(shown) : skeletonOrdersHTML(1);
+  if (!keepDetail) {
+    content.innerHTML = shown ? catalogDetailHTML(shown) : skeletonOrdersHTML(1);
+    content.dataset.rendered = shown ? catalogDetailSig(shown, true) : '';
+  }
   bindCatalogGalleries(content);
   stripAfterInsert(content);
   openSheet('catalog-product');
@@ -5916,7 +6035,7 @@ async function openCatalogProduct(productId) {
   catalogDetailInFlight.set(id, request);
   try {
     const data = await request;
-    if (!data?.ok || !data.product) return;
+    if (!data?.ok || !data.product) throw new Error('product');
     const fresh = data.product;
     catalogDetailCache.set(id, { product: fresh, at: Date.now() });
     const idx = catalogCache.findIndex(p => String(p.id) === id);
@@ -5924,7 +6043,8 @@ async function openCatalogProduct(productId) {
 
     // Пользователь уже закрыл окно или перешёл на другой товар
     if (currentOpenSheetId !== 'catalog-product' || content.dataset.pid !== id) return;
-    if (shown && catalogDetailSig(shown, true) === catalogDetailSig(fresh, true)) return;
+    content.dataset.rendered = catalogDetailSig(fresh, true);
+    if (shown && catalogDetailSig(shown, true) === content.dataset.rendered) return;
     if (shown && catalogDetailSig(shown, false) === catalogDetailSig(fresh, false)
         && upgradeCatalogGallery(content, fresh)) return;
 
@@ -5932,7 +6052,17 @@ async function openCatalogProduct(productId) {
     const sheet = document.getElementById('sheet-catalog-product');
     const scroll = sheet ? sheet.scrollTop : 0;
     const faqOpen = document.getElementById('weight-faq')?.classList.contains('open');
-    content.innerHTML = catalogDetailHTML(fresh);
+    const template = document.createElement('template');
+    template.innerHTML = catalogDetailHTML(fresh);
+    const nextGallery = template.content.querySelector('.cat-gallery.detail');
+    const oldTrack = content.querySelector('.cat-gallery.detail .cat-gallery-track');
+    let position = 0;
+    if (nextGallery && oldTrack && upgradeCatalogGallery(content, fresh)) {
+      position = oldTrack.scrollLeft;
+      nextGallery.replaceWith(oldTrack.closest('.cat-gallery'));
+    }
+    content.replaceChildren(template.content);
+    if (oldTrack?.isConnected) oldTrack.scrollLeft = position;
     if (faqOpen) document.getElementById('weight-faq')?.classList.add('open');
     bindCatalogGalleries(content);
     stripAfterInsert(content);
@@ -5966,7 +6096,7 @@ function renderCatalogRequestForm() {
   if (!body || !p) return;
   body.innerHTML = `
     <div class="catalog-req-product">
-      <div class="catalog-req-thumb">${catalogImages(p)[0] ? `<img src="${escapeAttr(catalogImages(p)[0])}" alt="" onerror="this.remove()">` : `<svg class="icon"><use href="#icon-shop"/></svg>`}</div>
+      <div class="catalog-req-thumb">${catalogImages(p)[0] ? `<img ${previewAttributes(catalogImages(p)[0], 160)} alt="" onerror="this.remove()">` : `<svg class="icon"><use href="#icon-shop"/></svg>`}</div>
       <div style="min-width:0">
         <div class="catalog-req-name">${escapeHtml(p.name)}</div>
         <div class="catalog-req-price">${escapeHtml(formatRub(p.price))}</div>
@@ -6589,6 +6719,12 @@ let searchRequestsCache = [];
 let searchCurrent = null;
 let searchFormType = null;          // null | 'specific' | 'similar' | 'edit' | 'loading'
 let searchSelectedFiles = [];
+let searchViewRevision = 0;
+function resetSearchFiles() {
+  ++searchViewRevision;
+  searchSelectedFiles.forEach(srRevokePreview);
+  searchSelectedFiles = [];
+}
 let searchReturnTab = 'catalog';
 let searchLightboxList = [];
 const srGalleries = {};
@@ -6669,13 +6805,14 @@ function openMySearchRequests() {
   setTimeout(() => document.getElementById('search-my-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
 }
 function leaveSearch() {
+  resetSearchFiles();
   searchCurrent = null; searchFormType = null;
   switchTab(searchReturnTab && searchReturnTab !== 'search' ? searchReturnTab : 'catalog');
 }
 
 /* ---------- Главный экран раздела ---------- */
 function renderSearchHome() {
-  searchFormType = null; searchCurrent = null; searchSelectedFiles = [];
+  searchFormType = null; searchCurrent = null; resetSearchFiles();
   const c = searchContent(); if (!c) return;
   const backLabel = searchReturnTab === 'profile' ? 'Профиль' : (searchReturnTab === 'home' ? 'Главная' : 'Каталог');
   c.innerHTML = `
@@ -6708,12 +6845,15 @@ function renderSearchHome() {
 }
 
 async function loadSearchRequests() {
+  const revision = searchViewRevision;
   try {
     const d = await apiFetch('/api/me/search_requests', {}, { timeoutMs: 10000, retries: 1 });
-    if (!d.ok) throw new Error('load');
-    searchRequestsCache = d.requests || [];
+    if (revision !== searchViewRevision) return;
+    if (!d?.ok || !Array.isArray(d.requests)) throw new Error('load');
+    searchRequestsCache = d.requests.filter(r => r?.id != null);
     renderSearchMyList();
   } catch (e) {
+    if (revision !== searchViewRevision) return;
     const el = document.getElementById('search-my-list');
     if (el) el.innerHTML = `<div class="sr-card sr-waiting"><h3>Не удалось загрузить запросы</h3><p>Проверьте соединение и попробуйте ещё раз.</p><button type="button" class="btn btn-secondary" style="margin-top:12px" onclick="loadSearchRequests()">Повторить</button></div>`;
   }
@@ -6739,7 +6879,7 @@ function renderSearchMyList() {
     const first = (r.images || [])[0];
     const cnt = (r.results || []).length;
     const thumb = first
-      ? `<img src="${escapeAttr(assetUrl(first))}" alt="" loading="lazy" decoding="async">`
+      ? `<img ${previewAttributes(assetUrl(first), 160)} alt="" loading="lazy" decoding="async">`
       : srIcon(r.type === 'similar' ? 'image' : 'search');
     return `<button type="button" class="sr-row ${r.status === 'CLOSED' ? 'closed' : ''}" onclick="openSearchRequest('${escapeAttr(String(r.id))}')">
       <span class="sr-row-thumb">${thumb}</span>
@@ -6883,14 +7023,14 @@ function searchFormHTML(type, r) {
 }
 
 function openSearchForm(type) {
-  searchFormType = type; searchCurrent = null; searchSelectedFiles = [];
+  searchFormType = type; searchCurrent = null; resetSearchFiles();
   const c = searchContent(); if (c) c.innerHTML = searchFormHTML(type, null);
   renderSearchFilePreviews();
   srScrollTop();
 }
 function openEditSearchRequest() {
   const r = searchCurrent; if (!r || !srEditable(r)) return;
-  searchFormType = 'edit'; searchSelectedFiles = [];
+  searchFormType = 'edit'; resetSearchFiles();
   const c = searchContent(); if (c) c.innerHTML = searchFormHTML(r.type === 'similar' ? 'similar' : 'specific', r);
   renderSearchFilePreviews();
   srScrollTop();
@@ -6919,7 +7059,7 @@ function previewSearchFiles(input) {
 function renderSearchFilePreviews() {
   const box = document.getElementById('search-previews'); if (!box) return;
   const existing = searchFormType === 'edit' && searchCurrent ? (searchCurrent.images || []) : [];
-  box.innerHTML = existing.map(u => `<div class="sr-preview"><img src="${escapeAttr(assetUrl(u))}" alt=""><span class="sr-preview-badge">Загружено</span></div>`).join('')
+  box.innerHTML = existing.map(u => `<div class="sr-preview"><img ${previewAttributes(assetUrl(u), 320)} alt=""><span class="sr-preview-badge">Загружено</span></div>`).join('')
     + searchSelectedFiles.map((f, i) => `<div class="sr-preview"><img src="${srPreviewUrl(f)}" alt="" decoding="async"><button type="button" class="sr-preview-remove" aria-label="Удалить фото" onclick="removeSearchFile(${i})">${srIcon('x')}</button></div>`).join('');
   const label = document.getElementById('search-upload-label');
   if (label) label.style.display = existing.length + searchSelectedFiles.length >= SEARCH_MAX_PHOTOS ? 'none' : '';
@@ -6931,12 +7071,12 @@ function removeSearchFile(index) {
   renderSearchFilePreviews();
 }
 
-async function uploadSearchImages(rid) {
-  if (!searchSelectedFiles.length) return;
+async function uploadSearchImages(rid, files) {
+  if (!files.length) return;
   const fd = new FormData();
-  searchSelectedFiles.forEach(f => fd.append('images', f, f.name));
+  files.forEach(f => fd.append('images', f, f.name));
   const h = {}; Object.assign(h, sessionHeaders());
-  const res = await fetch(API_BASE + '/api/me/search_requests/' + encodeURIComponent(rid) + '/images', { method: 'POST', headers: h, body: fd });
+  const res = await fetch(API_BASE + '/api/me/search_requests/' + encodeURIComponent(rid) + '/images', { method: 'POST', headers: h, body: fd, signal: AbortSignal.timeout?.(60000) });
   let data = {}; try { data = await res.json(); } catch (_) {}
   if (!data.ok) throw new Error(data.error || 'photo_failed');
 }
@@ -6978,6 +7118,8 @@ async function submitSearchForm(event, type, editId) {
     payload.title = character; payload.character = character;
     payload.line = String(fd.get('line') || '').trim();
   }
+  const revision = searchViewRevision;
+  const files = searchSelectedFiles.slice();
   const label = editId ? 'Сохранить изменения' : 'Отправить запрос';
   if (btn) { btn.disabled = true; btn.textContent = editId ? 'Сохраняем…' : 'Отправляем…'; }
   try {
@@ -6985,18 +7127,21 @@ async function submitSearchForm(event, type, editId) {
     if (editId) {
       const d = await apiPatch('/api/me/search_requests/' + encodeURIComponent(editId), payload);
       if (!d.ok) throw new Error(d.error || 'save_failed');
-      searchCurrent = d.request || searchCurrent;
+      if (revision === searchViewRevision) searchCurrent = d.request || searchCurrent;
     } else {
       const d = await apiPost('/api/me/search_requests', { type, ...payload });
       if (!d.ok) throw new Error(d.error || 'create_failed');
       rid = d.request.id;
     }
-    try { await uploadSearchImages(rid); }
-    catch (e) { showToast(SEARCH_FORM_ERRORS[e.message] || 'Запрос сохранён, но фото не загрузились'); }
-    searchSelectedFiles = [];
+    let uploadError = '';
+    try { await uploadSearchImages(rid, files); }
+    catch (e) { uploadError = SEARCH_FORM_ERRORS[e.message] || 'Запрос сохранён, но фото не загрузились'; }
+    if (revision !== searchViewRevision) return;
+    resetSearchFiles();
     hapticNotification('success');
-    showToast(editId ? 'Запрос обновлён' : 'Запрос отправлен — начинаем поиск');
-    await openSearchRequest(rid);
+    showToast(uploadError || (editId ? 'Запрос обновлён' : 'Запрос отправлен — начинаем поиск'));
+    if (document.getElementById('tab-search')?.classList.contains('active')) await openSearchRequest(rid);
+    else { searchFormType = null; searchCurrent = null; }
   } catch (e) {
     showToast(SEARCH_FORM_ERRORS[e.message] || (editId ? 'Не удалось сохранить изменения' : 'Не удалось создать запрос'));
     hapticNotification('error');
@@ -7006,6 +7151,8 @@ async function submitSearchForm(event, type, editId) {
 
 /* ---------- Открыть запрос ---------- */
 async function openSearchRequest(id, resultId) {
+  resetSearchFiles();
+  const revision = searchViewRevision;
   const tabActive = document.getElementById('tab-search')?.classList.contains('active');
   if (!tabActive) { rememberSearchReturn(); searchFormType = 'loading'; searchCurrent = null; switchTab('search'); }
   searchFormType = 'loading';
@@ -7013,13 +7160,15 @@ async function openSearchRequest(id, resultId) {
   c.innerHTML = `<div class="sr">${skeletonOrdersHTML(2)}</div>`;
   try {
     const d = await apiFetch('/api/me/search_requests/' + encodeURIComponent(id), {}, { timeoutMs: 10000, retries: 1 });
-    if (!d.ok) throw new Error(d.error || 'load_failed');
+    if (revision !== searchViewRevision) return;
+    if (!d?.ok || String(d.request?.id) !== String(id)) throw new Error('load_failed');
     searchCurrent = d.request;
     searchFormType = null;
     const idx = searchRequestsCache.findIndex(x => String(x.id) === String(d.request.id));
     if (idx >= 0) searchRequestsCache[idx] = d.request;
     renderSearchDetail(resultId);
   } catch (e) {
+    if (revision !== searchViewRevision) return;
     searchFormType = null;
     c.innerHTML = `<div class="sr"><button type="button" class="sr-back" onclick="renderSearchHome()">${srIcon('chevron-right')} Все запросы</button>
       <div class="sr-card sr-waiting"><h3>Не удалось открыть запрос</h3><p>Проверьте соединение и попробуйте ещё раз.</p>
@@ -7067,7 +7216,7 @@ function srGalleryHTML(key, images, mode) {
   return `<div class="sr-gallery ${galleryMode}" data-count="${urls.length}" data-gallery-key="${safeKey}">
     <div class="sr-gallery-track">
       ${urls.map((url, i) => `<button type="button" class="sr-slide" onclick="${isCard ? click : `openSearchGallery('${safeKey}', ${i})`}" aria-label="Фото ${i + 1}">
-        <img src="${escapeAttr(url)}" alt="" ${isCard && i > 0 ? 'loading="lazy"' : ''} decoding="async">
+        <img ${previewAttributes(url, isCard ? 480 : 800)} alt="" ${isCard && i > 0 ? 'loading="lazy"' : ''} decoding="async">
       </button>`).join('')}
     </div>
     ${urls.length > 1 ? `
@@ -7524,18 +7673,23 @@ async function loadAppData() {
     loadOrders(false),
     loadLoyalty(),
     loadBanners(),
+    window.loadNewArrivals?.(true),
     loadNotifications(false),
     loadFortuneStatus({ silent: true, offer: true }),
   ]);
 }
 
 function continueBootstrapAfterConsent() {
+  startBootstrapRequest();
+  setTimeout(recordMiniAppOpen, 6000);
   loadAppData().catch(err => console.error('DollieLand: ошибка после согласия —', err));
+  try { handleSearchDeepLink(); } catch (_) {}
 }
 
 /* Аварийная страховка: прелоадер не может зависнуть навсегда. */
 let preloaderSafetyTimer = setTimeout(() => {
   console.warn('DollieLand: сработал аварийный таймер прелоадера');
+  if (userId && !consentAccepted) showConsentGate(true);
   hidePreloader();
 }, 8000);
 
@@ -7547,50 +7701,26 @@ async function bootstrap() {
     try { applySeasonalIcons(); } catch (e) { console.error('DollieLand: applySeasonalIcons —', e); }
     try { updateOrdersSortLabel(); } catch (e) { console.error('DollieLand: updateOrdersSortLabel —', e); }
 
-    const CONSENT_LS = 'dl_consent_ok_' + userId;
-    let consentCached = false;
-    try { consentCached = localStorage.getItem(CONSENT_LS) === '1'; } catch (_) {}
-    if (consentCached) consentAccepted = true;
-
-
-
-    let consentPromise;
-    try {
-      consentPromise = consentCached ? Promise.resolve(true) : Promise.resolve(checkConsent());
-    } catch (e) {
-      console.error('DollieLand: checkConsent —', e);
-      consentPromise = Promise.resolve(true);
+    if (userId) {
+      try {
+        localStorage.removeItem('dl_home_snap_v2_' + userId);
+        localStorage.removeItem('dl_consent_ok_' + userId);
+      } catch (_) {}
     }
-
-    let consentTimer;
-    const consentTimeout = new Promise(resolve => {
-      consentTimer = setTimeout(() => {
-        console.warn('DollieLand: checkConsent timeout — продолжаем запуск');
-        resolve(true);
-      }, 5000);
-    });
-
-    let accepted = true;
-    try {
-      accepted = await Promise.race([consentPromise, consentTimeout]);
-    } catch (e) {
-      console.error('DollieLand: ошибка проверки согласия —', e);
-      accepted = true;
-    }
-
-
-    clearTimeout(consentTimer);
+    const accepted = await checkConsent();
     clearTimeout(preloaderSafetyTimer);
     preloaderSafetyTimer = null;
 
     if (accepted) {
+      startBootstrapRequest();
+      setTimeout(recordMiniAppOpen, 6000);
       try { await Promise.race([loadAppData(), new Promise(r => setTimeout(r, 650))]); }
       catch (e) { console.error('DollieLand: ошибка загрузки данных —', e); }
     }
     hidePreloader();
 
     if (!accepted) {
-      try { showConsentGate(); } catch (e) { console.error('DollieLand: ошибка consent gate —', e); }
+      try { showConsentGate(accepted === null); } catch (e) { console.error('DollieLand: ошибка consent gate —', e); }
       return;
     }
 
@@ -7601,8 +7731,7 @@ async function bootstrap() {
     clearTimeout(preloaderSafetyTimer);
     preloaderSafetyTimer = null;
     hidePreloader();
-    try { consentAccepted = true; } catch (_) {}
-    try { handleSearchDeepLink(); } catch (_) {}
+    if (userId && !consentAccepted) showConsentGate(true);
   }
 }
 
@@ -8137,7 +8266,7 @@ window.addEventListener('unhandledrejection', (e) => {
     const w = formatCatalogWeight(p);
     body.innerHTML = `
       <div class="catalog-req-product">
-        <div class="catalog-req-thumb">${img ? `<img src="${escapeAttr(img)}" alt="" onerror="this.remove()">` : `<svg class="icon"><use href="#icon-shop"/></svg>`}</div>
+        <div class="catalog-req-thumb">${img ? `<img ${previewAttributes(img, 160)} alt="" onerror="this.remove()">` : `<svg class="icon"><use href="#icon-shop"/></svg>`}</div>
         <div style="min-width:0">
           <div class="catalog-req-name">${escapeHtml(p.name)}</div>
           <div class="catalog-req-price">${escapeHtml(rub(p.price))} за шт.</div>
@@ -8781,10 +8910,7 @@ window.addEventListener('unhandledrejection', (e) => {
         поэтому пользователь не видит, как экран «перепрыгивает». */
   const THEME_KEY = 'dollieland_theme_mode';
   function paintTelegramChrome(mode) {
-    const custom = typeof themeConfig === 'object' &&
-      themeConfig.theme &&
-      themeConfig.theme['colors_' + (mode === 'dark' ? 'dark' : 'light')];
-    syncTelegramChrome(custom?.background || getCurrentAppBackground());
+    syncTelegramChrome(getCurrentAppBackground());
   }
   paintTelegramChrome(lsGet(THEME_KEY) || document.documentElement.dataset.theme);
 
@@ -8804,9 +8930,18 @@ window.addEventListener('unhandledrejection', (e) => {
       const needWait = canFullscreen && fullscreenWanted() && !tg.isFullscreen;
       if (!needWait) { origHidePreloader(); return; }
       let done = false;
-      const finish = () => { if (done) return; done = true; applySafeArea(); setTimeout(origHidePreloader, 120); };
+      const finish = () => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        try {
+          tg.offEvent?.('fullscreenChanged', finish);
+          tg.offEvent?.('fullscreenFailed', finish);
+          applySafeArea();
+        } finally { setTimeout(origHidePreloader, 120); }
+      };
+      const timer = setTimeout(finish, 900);
       try { tg.onEvent('fullscreenChanged', finish); tg.onEvent('fullscreenFailed', finish); } catch (_) {}
-      setTimeout(finish, 900);   // страховка: если Telegram не ответил — всё равно показываем приложение
     };
   }
 
@@ -8915,90 +9050,8 @@ window.addEventListener('unhandledrejection', (e) => {
 
   window.dlThumbUrl = thumbUrl;
 
-  /* ---------------------------------------------------------
-     2. Правила обработки изображений
-     --------------------------------------------------------- */
-
-  const THUMB_RULES = [
-    ['.cat-gallery.card img', 480, false],
-    ['.cat-gallery.detail img', 800, false],
-    ['.coll-img img', 320, true],
-    ['.catalog-req-thumb img', 160, false],
-    ['.vr-dots img', 160, true],
-    ['.vr-img img', 160, true],
-    ['.review-photo-thumb img', 320, true],
-    ['.reviews-photo-cell img', 320, true],
-    ['.my-review-photos img', 320, true],
-    ['.banner-image-wrap img', 320, false],
-    ['.sr-row-thumb img', 160, true],
-    ['.sr-preview img', 320, false],
-    ['.sr-gallery img', 800, false]
-  ];
-
-  function processImg(img) {
-    if (!img || img.tagName !== 'IMG' || img.dataset.dlOrig) return;
-
-    const src = img.getAttribute('src');
-    if (!src || img.currentSrc || img.complete || /^(blob:|data:)/i.test(src)) return;
-
-    for (const [selector, width, lazy] of THUMB_RULES) {
-      if (!img.matches(selector)) continue;
-
-      const thumbnail = thumbUrl(src, width);
-      if (!thumbnail || thumbnail === src) return;
-
-      // Запоминаем исходный URL, чтобы восстановить фото при ошибке.
-      img.dataset.dlOrig = src;
-      img.decoding = 'async';
-
-      if (lazy) {
-        img.loading = 'lazy';
-        img.removeAttribute('fetchpriority');
-      }
-
-      img.setAttribute('src', thumbnail);
-      return;
-    }
-  }
-
-  function processTree(node) {
-    if (!node || node.nodeType !== 1) return;
-
-    if (node.tagName === 'IMG') processImg(node);
-
-    if (node.querySelectorAll) {
-      node.querySelectorAll('img').forEach(processImg);
-    }
-  }
-
-  /* ---------------------------------------------------------
-     3. Наблюдение за динамически добавленными изображениями
-     --------------------------------------------------------- */
-
-  function startImageObserver() {
-    if (!document.body || window.__dlSpeedImageObserver) return;
-
-    const observer = new MutationObserver(mutations => {
-      for (const mutation of mutations) {
-        mutation.addedNodes.forEach(processTree);
-      }
-    });
-
-    observer.observe(document.body, {
-      childList: true,
-      subtree: true
-    });
-
-    window.__dlSpeedImageObserver = observer;
-    processTree(document.body);
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', startImageObserver, { once: true });
-  } else {
-    startImageObserver();
-  }
-
+  // Choose the thumbnail before inserting an image. Changing src in an observer
+  // used to start a second request and could erase a frame already on screen.
   /* ---------------------------------------------------------
      4. Если миниатюра не загрузилась — вернуть оригинал
      --------------------------------------------------------- */
@@ -9158,7 +9211,7 @@ window.addEventListener('unhandledrejection', (e) => {
   .oc-thumb{flex:none;width:48px;height:48px;border-radius:16px;background:var(--pink-soft);color:var(--pink-accent);display:flex;align-items:center;justify-content:center;overflow:hidden}
   .oc-thumb .icon{width:26px;height:26px;stroke-width:1.5}
   .oc-thumb{position:relative}
-  .oc-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .16s ease}
+  .oc-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
   .oc-thumb img.loaded{opacity:1}
   .oc-main{flex:1;min-width:0}
   .oc-title{font-size:15px;font-weight:800;line-height:1.25;overflow-wrap:anywhere}
@@ -9183,6 +9236,8 @@ window.addEventListener('unhandledrejection', (e) => {
   .op-head{display:flex;gap:14px;align-items:flex-start;margin-bottom:14px}
   .op-photo{flex:none;width:76px;height:76px;border-radius:18px;background:var(--pink-soft);color:var(--pink-accent);display:flex;align-items:center;justify-content:center;overflow:hidden;padding:0;position:relative}
   .op-photo img{width:100%;height:100%;object-fit:cover}
+  .op-photo img[hidden]{display:none}
+  .op-photo span:not(.cnt){font-size:11px;overflow-wrap:anywhere}
   .op-photo .icon{width:34px;height:34px}
   .op-photo .cnt{position:absolute;right:4px;bottom:4px;background:rgba(30,20,24,.6);color:#fff;font-size:10px;font-weight:800;padding:2px 6px;border-radius:999px}
   .op-title{font-size:18px;font-weight:800;line-height:1.2;overflow-wrap:anywhere}
@@ -9304,7 +9359,7 @@ window.addEventListener('unhandledrejection', (e) => {
   const LAST = () => STATUS_STEPS.length - 1;
   const TRANSIT = () => 2;
   const stage = o => { const s = matchStep(o.status); return s >= LAST() ? 'done' : (s >= TRANSIT() ? 'transit' : 'proc'); };
-  const orderPhotos = o => [...new Set([o.photo_url, o.image_url, ...(Array.isArray(o.photos) ? o.photos : [])].filter(Boolean).map(assetUrl))];
+  const orderPhotos = o => [...new Set([o.photo_url, o.image_url, ...(Array.isArray(o.photos) ? o.photos : [])].filter(u => typeof u === 'string' && u.trim()).map(assetUrl))];
 
   /* ---------- 2. Вкладка «Мои заказы» ---------- */
   let filter = 'all';
@@ -9349,7 +9404,7 @@ window.addEventListener('unhandledrejection', (e) => {
   window.orderCardHTML = function (o) {
     const step = matchStep(o.status), st = stage(o), ph = orderPhotos(o)[0];
     return `<button type="button" class="oc" data-order-id="${escapeAttr(String(o.id))}" onclick="openOrderDetail(this.dataset.orderId)">
-      <span class="oc-thumb">${ph ? `<svg class="icon"><use href="#icon-package"/></svg><img src="${escapeAttr(ph)}" alt="" loading="lazy" decoding="async" onload="this.classList.add('loaded')" onerror="this.remove()">` : '<svg class="icon"><use href="#icon-package"/></svg>'}</span>
+      <span class="oc-thumb">${ph ? `<svg class="icon"><use href="#icon-package"/></svg><img src="${escapeAttr(ph)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : '<svg class="icon"><use href="#icon-package"/></svg>'}</span>
       <span class="oc-main"><div class="oc-title">${escapeHtml(o.title || 'Заказ №' + o.id)}</div>
         <div class="oc-id">№ ${escapeHtml(String(o.id))}</div>
         <div class="oc-st">${ico(st)}${escapeHtml(st === 'done' ? 'Доставлен' : st === 'transit' ? 'В пути' : 'В обработке')}</div>
@@ -9360,7 +9415,7 @@ window.addEventListener('unhandledrejection', (e) => {
     const chips = document.getElementById('ord-chips'), list = document.getElementById('orders-list');
     if (!list) return;
     if (!ordersCache.length) {
-      if (chips) chips.innerHTML = '';
+      if (chips) { chips.replaceChildren(); delete chips.dataset.key; }
       list.innerHTML = ordersEmptyHTML();
       const summary = document.getElementById('orders-summary-text');
       if (summary) summary.textContent = 'Нет заказов';
@@ -9369,8 +9424,12 @@ window.addEventListener('unhandledrejection', (e) => {
     }
     const cnt = { all: ordersCache.length, proc: 0, transit: 0, done: 0 };
     ordersCache.forEach(o => cnt[stage(o)]++);
-    if (chips) chips.innerHTML = [['all', 'Все'], ['proc', 'В обработке'], ['transit', 'В пути'], ['done', 'Доставлены']]
+    const chipsKey = [filter, cnt.all, cnt.proc, cnt.transit, cnt.done].join(':');
+    if (chips && chips.dataset.key !== chipsKey) {
+      chips.dataset.key = chipsKey;
+      chips.innerHTML = [['all', 'Все'], ['proc', 'В обработке'], ['transit', 'В пути'], ['done', 'Доставлены']]
       .map(([k, n]) => `<button type="button" class="ord-chip ${filter === k ? 'active' : ''}" onclick="setOrdersFilter('${k}')">${n}<span class="n">${cnt[k]}</span></button>`).join('');
+    }
     const query = search.value.trim().replace(/^№\s*/, '').toLowerCase();
     const items = sortedOrders().filter(o => (filter === 'all' || stage(o) === filter) &&
       (!query || (String(o.id) + ' ' + (o.title || '')).toLowerCase().includes(query)));
@@ -9388,9 +9447,7 @@ window.addEventListener('unhandledrejection', (e) => {
           tpl.innerHTML = orderCardHTML(item);
           const fresh = tpl.content.firstElementChild;
           if (card) {
-            if (card.querySelector('img')?.getAttribute('src') !== fresh.querySelector('img')?.getAttribute('src')) {
-              card.querySelector('.oc-thumb').replaceWith(fresh.querySelector('.oc-thumb'));
-            }
+            updateOrderImage(card.querySelector('.oc-thumb'), fresh.querySelector('.oc-thumb'));
             card.querySelector('.oc-main').replaceWith(fresh.querySelector('.oc-main'));
           } else card = fresh;
           card.orderSignature = sig;
@@ -9445,8 +9502,8 @@ window.addEventListener('unhandledrejection', (e) => {
       <div class="op-top"><button type="button" class="op-back" onclick="closeOrderPage()"><svg class="icon"><use href="#icon-chevron-left"/></svg>Мои заказы</button><button type="button" onclick="openSheet('contact')" aria-label="Ещё" style="font-size:26px;letter-spacing:2px;color:var(--pink-accent);font-weight:800">•••</button></div>
       <div class="op-card">
         <div class="op-head">
-          <button type="button" class="op-photo" ${photos.length ? `onclick="openOrderPhoto(this.closest('#order-page').dataset.orderId,0)"` : 'disabled'}>
-            ${photos.length ? `<img src="${escapeAttr(photos[0])}" alt="">${photos.length > 1 ? `<span class="cnt">${photos.length}</span>` : ''}` : '<svg class="icon"><use href="#icon-package"/></svg>'}</button>
+          <button type="button" class="op-photo" aria-label="Фото заказа" ${photos.length ? `onclick="openOrderPhoto(this.closest('#order-page').dataset.orderId,0)"` : 'disabled'}>
+            ${photos.length ? `<img src="${escapeAttr(photos[0])}" alt="Фото заказа" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden>Фото недоступно</span>${photos.length > 1 ? `<span class="cnt">${photos.length}</span>` : ''}` : '<svg class="icon"><use href="#icon-package"/></svg>'}</button>
           <div style="flex:1;min-width:0"><div class="op-title">${escapeHtml(o.title || 'Заказ №' + o.id)}</div>
             <div class="op-num"><span>№ ${escapeHtml(String(o.id))}</span>
               <button type="button" onclick="copyOrderNum(this.closest('#order-page').dataset.orderId)" aria-label="Копировать"><svg class="icon"><use href="#icon-copy"/></svg></button></div></div>
@@ -9466,9 +9523,20 @@ window.addEventListener('unhandledrejection', (e) => {
         const current = page.querySelector(sel), fresh = next.querySelector(sel);
         if (!fresh) current?.remove();
         else if (!current) page.querySelector('.op-ask').before(fresh);
+        else if (sel === '.op-photo') updateOrderImage(current, fresh);
         else if (!current.isEqualNode(fresh)) current.replaceWith(fresh);
       }
-    } else page.replaceChildren(layout.content);
+    } else {
+      const previous = page.querySelector('.op-photo');
+      const fresh = layout.content.querySelector('.op-photo');
+      if (previous && fresh && previous.querySelector('img')?.getAttribute('src') === fresh.querySelector('img')?.getAttribute('src')
+          && previous.querySelector('img') && page.dataset.renderedId === String(o.id)) {
+        updateOrderImage(previous, fresh);
+        fresh.replaceWith(previous);
+      }
+      page.replaceChildren(layout.content);
+      page.dataset.renderedId = String(o.id);
+    }
     page.classList.add('open'); page.scrollTop = scroll; pageOpen = true;
     if (!updating) hapticImpact('light');
     syncBackButton();
@@ -9681,6 +9749,8 @@ window.addEventListener('unhandledrejection', (e) => {
       payload.title = character; payload.character = character; payload.line = line;
     }
 
+    const revision = searchViewRevision;
+    const files = searchSelectedFiles.slice();
     const label = editId ? 'Сохранить изменения' : 'Отправить запрос';
     if (btn) { btn.disabled = true; btn.textContent = editId ? 'Сохраняем…' : 'Отправляем…'; }
     try {
@@ -9688,19 +9758,23 @@ window.addEventListener('unhandledrejection', (e) => {
       if (editId) {
         const d = await apiPatch('/api/me/search_requests/' + encodeURIComponent(editId), payload);
         if (!d.ok) { const err = new Error(d.error || 'save_failed'); err.fields = d.fields; throw err; }
-        searchCurrent = d.request || searchCurrent;
+        if (revision === searchViewRevision) searchCurrent = d.request || searchCurrent;
       } else {
         const d = await apiPost('/api/me/search_requests', { type, ...payload });
         if (!d.ok) { const err = new Error(d.error || 'create_failed'); err.fields = d.fields; throw err; }
         rid = d.request.id;
       }
-      try { await uploadSearchImages(rid); }
-      catch (e) { showToast(SEARCH_FORM_ERRORS[e.message] || 'Запрос сохранён, но фото не загрузились'); }
-      searchSelectedFiles = [];
+      let uploadError = '';
+      try { await uploadSearchImages(rid, files); }
+      catch (e) { uploadError = SEARCH_FORM_ERRORS[e.message] || 'Запрос сохранён, но фото не загрузились'; }
+      if (revision !== searchViewRevision) return;
+      resetSearchFiles();
       hapticNotification('success');
-      showToast(editId ? 'Запрос обновлён' : 'Запрос отправлен — начинаем поиск');
-      await openSearchRequest(rid);
+      showToast(uploadError || (editId ? 'Запрос обновлён' : 'Запрос отправлен — начинаем поиск'));
+      if (document.getElementById('tab-search')?.classList.contains('active')) await openSearchRequest(rid);
+      else { searchFormType = null; searchCurrent = null; }
     } catch (e) {
+      if (revision !== searchViewRevision) return;
       if (e.message === 'missing_fields' && Array.isArray(e.fields)) {
         markInvalid(e.fields.map(f => SERVER_FIELD_MAP[f]).filter(Boolean));
       }
@@ -9871,7 +9945,7 @@ window.addEventListener('unhandledrejection', (e) => {
       const oos = isOOS(x);
       return `<button type="button" class="coll-card ${oos ? 'oos' : ''}" onclick="openCollectionItem('${escapeAttr(String(x.id))}')">
         <span class="coll-img">
-          ${img ? `<img src="${escapeAttr(img)}" alt="" loading="lazy" decoding="async">` : ''}
+          ${img ? `<img ${previewAttributes(img, 320)} alt="" loading="lazy" decoding="async">` : ''}
           ${oos ? '<span class="tag oos">Нет в наличии</span>' : (sale ? `<span class="tag">−${Number(x.discount_percent)}%</span>` : '')}
         </span>
         <span class="coll-info">
@@ -10003,6 +10077,7 @@ window.addEventListener('unhandledrejection', (e) => {
     wrap.innerHTML = '<label class="dl-catalog-search" for="dl-catalog-search"><svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg><input id="dl-catalog-search" type="search" autocomplete="off" enterkeyhint="search" placeholder="Найти куклу, персонажа или коллекцию…" aria-label="Поиск по каталогу"><button type="button" class="dl-catalog-search-clear" id="dl-catalog-search-clear" aria-label="Очистить поиск"><svg class="icon"><use href="#icon-x"/></svg></button><button type="button" class="dl-catalog-search-photo" id="dl-catalog-photo-btn" aria-label="Поиск по фото" title="Поиск по фото"><svg class="icon"><use href="#icon-camera"/></svg></button><input type="file" id="dl-catalog-photo-input" accept="image/*" hidden></label><div class="dl-catalog-search-hint">Можно искать на русском или английском. Например: Дракулаура, Draculaura, Monster High. Или нажмите на камеру — найдём похожую куклу по фото.</div>';
     intro.insertAdjacentElement('afterend', wrap);
     const input = wrap.querySelector('#dl-catalog-search');
+    input.placeholder = 'Найти куклу или персонажа';
     const clear = wrap.querySelector('#dl-catalog-search-clear');
     let raf = 0;
     input.addEventListener('input', () => {
@@ -10368,7 +10443,8 @@ window.addEventListener('unhandledrejection', (e) => {
   let catalogRawSig = '';
 
   function applyCatalogData(data) {
-    catalogCache = (data.products || []).filter(p => !p.is_bundle && p.product_type !== 'bundle');
+    if (!Array.isArray(data?.products)) throw new Error('catalog');
+    catalogCache = data.products.filter(p => p?.id != null && !p.is_bundle && p.product_type !== 'bundle');
     const rawCats = (Array.isArray(data.categories) ? data.categories : [])
       .map(c => ({ ...c, id: String(c.id), parent_id: c.parent_id ? String(c.parent_id) : '' }));
     const catIds = new Set(rawCats.map(c => c.id));
@@ -10446,12 +10522,10 @@ window.addEventListener('unhandledrejection', (e) => {
       if (!data?.ok) throw new Error('catalog');
       const raw = JSON.stringify(data);
       if (raw !== catalogRawSig) {              // изменилось (или первый раз) — перерисовываем
-        catalogRawSig = raw;
         applyCatalogData(data);
         renderCatalog();
+        catalogRawSig = raw;
         storeCatalog(raw).catch(() => {});
-      } else if (isManual) {
-        renderCatalog();
       }
     } catch (e) {
       if (!catalogLoadedOnce) {
@@ -10831,7 +10905,7 @@ window.addEventListener('unhandledrejection', (e) => {
     const g = groups(p)[0];
     if (!g) return html;
     const pics = g.options.filter(o => o.image_url).slice(0, 5);
-    const line = `<div class="vr-card-line">${pics.length ? `<span class="vr-dots">${pics.map(o => `<i><img src="${escapeAttr(assetUrl(o.image_url))}" alt="" loading="lazy" decoding="async" onerror="this.remove()"></i>`).join('')}</span>` : ''}${g.options.length} ${countWord(g.label, g.options.length)}</div>`;
+    const line = `<div class="vr-card-line">${pics.length ? `<span class="vr-dots">${pics.map(o => `<i><img ${previewAttributes(assetUrl(o.image_url), 160)} alt="" loading="lazy" decoding="async" onerror="this.remove()"></i>`).join('')}</span>` : ''}${g.options.length} ${countWord(g.label, g.options.length)}</div>`;
     const title = `<div class="catalog-card-title">${escapeHtml(p.name)}</div>`;
     return html.includes(title) ? html.replace(title, title + line) : html;
   };
@@ -10858,7 +10932,7 @@ window.addEventListener('unhandledrejection', (e) => {
             ${g.options.map(o => `<button type="button" role="radio" class="vr-tile ${o.available ? '' : 'sold'} ${s[g.key] === o.value ? 'selected' : ''}"
                 data-value="${escapeAttr(o.value)}" aria-checked="${s[g.key] === o.value}"
                 onclick="selectVariant('${escapeAttr(pid)}', '${escapeAttr(String(g.key))}', '${escapeAttr(o.value)}', this)">
-                ${withImg ? `<span class="vr-img">${o.image_url ? `<img src="${escapeAttr(assetUrl(o.image_url))}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}</span>` : ''}
+                ${withImg ? `<span class="vr-img">${o.image_url ? `<img ${previewAttributes(assetUrl(o.image_url), 160)} alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}</span>` : ''}
                 <span class="vr-v">${escapeHtml(o.value)}</span>${o.available ? '' : '<span class="vr-s">нет</span>'}
               </button>`).join('')}
           </div>
@@ -11075,6 +11149,7 @@ window.addEventListener('unhandledrejection', (e) => {
       <div class="na-img"><img src="icons/new-head.png?v=4" alt="" decoding="async"></div></div>`;
   }
 
+  let lastBannerMarkup = '';
   function renderCombinedBanners() {
     const section = document.getElementById('banner-section');
     const row = document.getElementById('banner-row');
@@ -11097,7 +11172,10 @@ window.addEventListener('unhandledrejection', (e) => {
     }
 
     section.hidden = false;
-    row.innerHTML = html.join('');
+    const markup = html.join('');
+    if (lastBannerMarkup === markup && row.childElementCount === html.length) return;
+    lastBannerMarkup = markup;
+    renderMediaCards(row, markup);
     if (combinedSlideCount > 1) {
       dots.hidden = false;
       dots.innerHTML = html.map((_, i) => `<span class="banner-dot ${i === 0 ? 'active' : ''}"></span>`).join('');
@@ -11111,11 +11189,7 @@ window.addEventListener('unhandledrejection', (e) => {
 
   /* Подменяем штатный рендер баннеров: обычные баннеры остаются,
      новинки добавляются в ту же самую горизонтальную ленту. */
-  const originalRenderBanners = window.renderBanners;
-  window.renderBanners = function () {
-    if (typeof originalRenderBanners === 'function') originalRenderBanners.apply(this, arguments);
-    renderCombinedBanners();
-  };
+  window.renderBanners = renderCombinedBanners;
 
   /* Индикаторы считают и обычные баннеры, и карточки новинок */
   window.onBannerScroll = function (e) {
@@ -11131,7 +11205,7 @@ window.addEventListener('unhandledrejection', (e) => {
   };
 
   async function loadNewArrivals(force) {
-    if (!userId || inflight) return;
+    if (!userId || !consentAccepted || inflight) return;
     if (!force && Date.now() - lastLoad < 60000) return;
     inflight = true;
     try {
@@ -11139,7 +11213,6 @@ window.addEventListener('unhandledrejection', (e) => {
       if (d && d.ok) {
         newArrivals = (d.products || []).filter(p => !p.is_bundle && p.product_type !== 'bundle');
         lastLoad = Date.now();
-        renderCombinedBanners();
       }
     } catch (_) {
       // Новинки необязательны: при ошибке обычные баннеры продолжают работать.
@@ -11188,16 +11261,6 @@ window.addEventListener('unhandledrejection', (e) => {
     };
   }
 
-  const prevRenderCatalog = window.renderCatalog;
-  if (typeof prevRenderCatalog === 'function') {
-    window.renderCatalog = function () {
-      const result = prevRenderCatalog.apply(this, arguments);
-      if (newArrivals.length) renderCombinedBanners();
-      return result;
-    };
-  }
-
-  loadNewArrivals(true);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') loadNewArrivals(false);
   });
@@ -11211,7 +11274,7 @@ window.addEventListener('unhandledrejection', (e) => {
   .cat-slide { position: relative; background: var(--pink-soft); }
   .cat-slide img {
     position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block;
-    opacity: 0; transition: opacity .22s ease; -webkit-user-drag: none; user-select: none;
+    -webkit-user-drag: none; user-select: none;
   }
   .cat-slide img.ld { opacity: 1; }
   .cat-gallery.card .cat-counter { display: none; }
@@ -11276,7 +11339,12 @@ window.addEventListener('unhandledrejection', (e) => {
   /* ---------- Ленивая подгрузка слайдов ---------- */
   const loadImg = im => { if (im && im.dataset.src) { im.src = im.dataset.src; delete im.dataset.src; } };
   const loadSlide = (track, i) => { const s = track.children[i]; if (s) s.querySelectorAll('img[data-src]').forEach(loadImg); };
-  const markDone = im => { if (im.complete && im.naturalWidth) im.classList.add('ld'); };
+  async function markDone(im) {
+    if (!im.complete || !im.naturalWidth || !im.classList.contains('hi')) return;
+    const url = im.src;
+    try { await im.decode?.(); } catch (_) { return; }
+    if (im.isConnected && im.src === url) im.classList.add('ld');
+  }
 
   const io = 'IntersectionObserver' in window
     ? new IntersectionObserver(entries => entries.forEach(e => {
@@ -11302,7 +11370,21 @@ window.addEventListener('unhandledrejection', (e) => {
     if (node.classList && node.classList.contains('cat-gallery')) initGallery(node);
     if (node.querySelectorAll) node.querySelectorAll('.cat-gallery').forEach(initGallery);
   }
-  new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(scan))).observe(document.body, { childList: true, subtree: true });
+  function detachGallery(g) {
+    if (g.isConnected) return;
+    io?.unobserve(g);
+    delete g.__dlInit;
+  }
+  new MutationObserver(records => {
+    for (const record of records) {
+      for (const node of record.removedNodes) {
+        if (node.nodeType !== 1 || node.isConnected) continue;
+        if (node.matches('.cat-gallery')) detachGallery(node);
+        node.querySelectorAll('.cat-gallery').forEach(detachGallery);
+      }
+      record.addedNodes.forEach(node => { if (node.isConnected) scan(node); });
+    }
+  }).observe(document.body, { childList: true, subtree: true });
   scan(document.body);
 
   /* Листает пользователь — подгружаем следующие фото заранее */
@@ -11322,7 +11404,7 @@ window.addEventListener('unhandledrejection', (e) => {
   /* Плавное проявление и запасной вариант при ошибке */
   document.addEventListener('load', e => {
     const im = e.target;
-    if (im && im.tagName === 'IMG' && im.closest && im.closest('.cat-slide')) im.classList.add('ld');
+    if (im?.tagName === 'IMG' && im.closest('.cat-slide')) markDone(im);
   }, true);
   document.addEventListener('error', e => {
     const im = e.target;
@@ -11343,17 +11425,35 @@ window.addEventListener('unhandledrejection', (e) => {
     const t = g && g.querySelector('.cat-gallery-track');
     if (!g || !t) return false;
     const fns = files(product, 'detail');
-    const have = t.children.length;
-    if (fns.length > have) {                      // дописываем только недостающие слайды
-      const pid = escapeAttr(String(product.id));
-      fns.slice(have).forEach((f, k) => t.insertAdjacentHTML('beforeend', slideHTML(f, have + k, 'detail', pid)));
-      g.dataset.count = fns.length;
-      g.querySelector('.cat-counter')?.remove();
-      g.querySelector('.cat-dots')?.remove();
-      const idx = Math.max(0, Math.round(t.scrollLeft / Math.max(1, t.clientWidth)));
-      g.insertAdjacentHTML('beforeend', chromeHTML(fns.length, 'detail', idx));
-      loadSlide(t, idx); loadSlide(t, idx + 1);
-    }
+    if (!fns.length) return false;
+    const slides = Array.from(t.children);
+    const filename = slide => slide?.querySelector('[data-fn]')?.dataset.fn;
+    const old = new Map(slides.map(slide => [filename(slide), slide]));
+    const before = Math.round(t.scrollLeft / Math.max(1, t.clientWidth));
+    const current = fns.indexOf(filename(slides[before]));
+    const idx = current >= 0 ? current : Math.min(fns.length - 1, Math.max(0, before));
+    const pid = escapeAttr(String(product.id));
+    fns.forEach((file, i) => {
+      let slide = old.get(file);
+      if (slide) {
+        old.delete(file);
+        if (t.children[i] !== slide) t.insertBefore(slide, t.children[i] || null);
+        slide.setAttribute('aria-label', 'Фото ' + (i + 1));
+        slide.removeAttribute('onclick');
+        slide.onclick = () => openCatalogLightbox(String(product.id), i);
+      } else {
+        const template = document.createElement('template');
+        template.innerHTML = slideHTML(file, i, 'detail', pid);
+        t.insertBefore(template.content, t.children[i] || null);
+      }
+    });
+    old.forEach(slide => slide.remove());
+    g.dataset.count = fns.length;
+    g.querySelector('.cat-counter')?.remove();
+    g.querySelector('.cat-dots')?.remove();
+    g.insertAdjacentHTML('beforeend', chromeHTML(fns.length, 'detail', idx));
+    loadSlide(t, idx); loadSlide(t, idx + 1);
+    t.scrollLeft = idx * t.clientWidth;
     return true;
   };
 
@@ -11369,7 +11469,7 @@ window.addEventListener('unhandledrejection', (e) => {
 <!-- ===== конец блока галереи ===== -->
 <!-- ===== DollieLand: каталог без мерцания (диф-обновление вместо перерисовки) ===== -->
 <style id="dl-flicker-fix-css">
-  .cat-slide img { opacity: 1 !important; transition: none !important; }
+  .cat-slide img:not(.hi) { opacity: 1; transition: none; }
   .cat-slide img.hi { opacity: 0 !important; transition: opacity .25s ease !important; }
   .cat-slide img.hi.ld { opacity: 1 !important; }
 </style>
@@ -11425,6 +11525,12 @@ window.addEventListener('unhandledrejection', (e) => {
         else grid.insertBefore(ex, cursor);
       } else {
         grid.insertBefore(na, cursor);
+        if (ex) {
+          const oldGallery = ex.querySelector('.cat-gallery');
+          const newGallery = na.querySelector('.cat-gallery');
+          const files = gallery => JSON.stringify(Array.from(gallery.querySelectorAll('img[data-fn]'), img => img.dataset.fn));
+          if (oldGallery && newGallery && files(oldGallery) === files(newGallery)) newGallery.replaceWith(oldGallery);
+        }
       }
     });
     old.forEach((el, pid) => { if (!used.has(pid)) el.remove(); });
@@ -11455,7 +11561,7 @@ window.addEventListener('unhandledrejection', (e) => {
 </script>
 <!-- ===== конец блока «без мерцания» ===== -->
 
-<!-- ===== DollieLand: мгновенный показ Dollies (кэш + ранний запрос) ===== -->
+<!-- ===== DollieLand: локальный кеш Dollies ===== -->
 <script id="dl-loyalty-instant-js">
 (function () {
   if (!userId) return;
@@ -11473,27 +11579,8 @@ window.addEventListener('unhandledrejection', (e) => {
     }
   } catch (_) {}
 
-  /* 2. Один общий запрос: повторные вызовы не плодят дубли */
-  const origLoad = window.loadLoyalty;
-  let inflight = null;
-  window.loadLoyalty = function () {
-    if (inflight) return inflight;
-    inflight = Promise.resolve(origLoad.apply(this, arguments)).then(() => {
-      if (typeof loyaltyBalance === 'number') {
-        try {
-          localStorage.setItem(KEY, JSON.stringify({
-            balance: loyaltyBalance, rewards: loyaltyRewards || null, first: !!firstOrderCompleted,
-          }));
-        } catch (_) {}
-      }
-    }).finally(() => { inflight = null; });
-    return inflight;
-  };
-
-  /* 3. Не ждём проверку согласия и прочие этапы запуска: просим баланс сразу */
-  window.loadLoyalty();
-
-  /* 4. Баланс изменился в другом месте (заказ, Фортуна, заявка) — запоминаем и это */
+  // Данные с сервера запрашивает loadAppData после проверки условий.
+  /* 2. Баланс изменился в другом месте (заказ, Фортуна, заявка) — запоминаем и это */
   const origUpdate = window.updateLoyaltyBalanceUI;
   window.updateLoyaltyBalanceUI = function () {
     const r = origUpdate.apply(this, arguments);
@@ -11501,6 +11588,8 @@ window.addEventListener('unhandledrejection', (e) => {
       try {
         const st = JSON.parse(localStorage.getItem(KEY) || '{}');
         st.balance = loyaltyBalance;
+        st.rewards = loyaltyRewards || null;
+        st.first = !!firstOrderCompleted;
         localStorage.setItem(KEY, JSON.stringify(st));
       } catch (_) {}
     }
@@ -11520,29 +11609,13 @@ window.addEventListener('unhandledrejection', (e) => {
     -webkit-overflow-scrolling: touch;
   }
   .review-photo-thumb, .reviews-photo-cell { contain: paint; background: var(--pink-soft); }
-  .review-photo-thumb img, .reviews-photo-cell img { backface-visibility: hidden; transform: translateZ(0); }
+  .review-photo-thumb img, .reviews-photo-cell img { display:block; }
 
-  .photo-lightbox-track { will-change: transform; }
-  .photo-lightbox-slide { contain: paint; backface-visibility: hidden; }
-  .photo-lightbox-slide img { transform: translateZ(0); }
+  .photo-lightbox-slide { contain: paint; }
+  .photo-lightbox-slide img { width:100%; height:100%; object-fit:contain; }
 </style>
 <script id="dl-reviews-smooth-js">
 (function () {
-  /* ---------- 1. Лёгкие превью сразу, без подмены после показа ---------- */
-  function thumbify(html) {
-    const th = window.dlThumbUrl;
-    return String(html).replace(/<img src="([^"]+)"([^>]*)>/g, (m, src, rest) => {
-      const t = typeof th === 'function' ? th(src, 320) : null;
-      if (!t || t === src) return m;
-      rest = rest.replace(/\s*loading="eager"/, '').replace(/\s*fetchpriority="high"/, '');
-      return `<img src="${t}" data-dl-orig="${src}" loading="lazy" decoding="async"${rest}>`;
-    });
-  }
-  ['reviewPhotoGridHTML', 'renderAllPhotosGallery'].forEach(name => {
-    const orig = window[name];
-    if (typeof orig === 'function') window[name] = function () { return thumbify(orig.apply(this, arguments)); };
-  });
-
   /* ---------- 2. Диф-обновление: меняются только изменившиеся блоки ---------- */
   function hash(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
   const box = document.getElementById('reviews-content');
@@ -11571,6 +11644,13 @@ window.addEventListener('unhandledrejection', (e) => {
                 n.dataset.sig = s;
                 return n;
               });
+              const oldReviews = new Map(Array.from(box.querySelectorAll('[data-review-id]'), r => [r.dataset.reviewId, r]));
+              for (const el of final) {
+                if (el.parentElement === box) continue;
+                const prev = el.classList.contains('reviews-photos-block')
+                  ? box.querySelector('.reviews-photos-block') : oldReviews.get(el.dataset.reviewId);
+                if (prev) keepMedia(prev, el);
+              }
               const keep = new Set(final);
               Array.from(box.children).forEach(el => { if (!keep.has(el)) el.remove(); });
               final.forEach((el, i) => {
@@ -11592,6 +11672,7 @@ window.addEventListener('unhandledrejection', (e) => {
     const st = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (st && Array.isArray(st.list) && st.list.length && st.sort === reviewSort && !reviewsLoadedOnce) {
       reviewListCache = st.list;
+      reviewsLoadedSort = st.sort;
       myReviewsCache = st.mine || [];
       reviewableOrdersCache = st.el || [];
       lastReviewsStats = st.stats || { total_reviews: st.list.length };
@@ -11604,8 +11685,12 @@ window.addEventListener('unhandledrejection', (e) => {
 
   const origLoad = window.loadReviews;
   window.loadReviews = async function () {
-    const r = await origLoad.apply(this, arguments);
+    const request = origLoad.apply(this, arguments);
+    const revision = reviewsRevision;
+    const r = await request;
+    if (reviewsLoadInflight || revision !== reviewsRevision || reviewsLoadedSort !== reviewSort) return r;
     try {
+      if (reviewsLoadedOnce && !reviewListCache.length) localStorage.removeItem(KEY);
       if (reviewsLoadedOnce && reviewListCache.length) {
         localStorage.setItem(KEY, JSON.stringify({
           list: reviewListCache.slice(0, 30), mine: myReviewsCache, el: reviewableOrdersCache,
@@ -11624,78 +11709,6 @@ window.addEventListener('unhandledrejection', (e) => {
     else if (tries > 120) clearInterval(wait);
   }, 500);
 
-  /* ---------- 4. Плавный свайп в полноэкранном просмотре ---------- */
-  const oldVp = document.getElementById('photo-lightbox-viewport');
-  if (oldVp) {
-    const vp = oldVp.cloneNode(true);          // клон без старых обработчиков
-    oldVp.replaceWith(vp);
-    const track = () => document.getElementById('photo-lightbox-track');
-    let sx = 0, sy = 0, st = 0, dx = 0, w = 0, axis = null, down = false, raf = 0;
-
-    const paint = px => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => { const t = track(); if (t) t.style.transform = `translate3d(${px}px,0,0)`; });
-    };
-    const settle = i => {
-      const last = lightboxState.photos.length - 1;
-      i = Math.max(0, Math.min(last, i));
-      const changed = i !== lightboxState.index;
-      lightboxState.index = i;
-      const t = track();
-      t.style.transition = 'transform .32s cubic-bezier(.22,1,.36,1)';
-      paint(-i * vp.clientWidth);
-      const c = document.getElementById('photo-lightbox-counter');
-      if (c) c.textContent = `${i + 1}/${lightboxState.photos.length}`;
-      if (changed) { updateLightboxBottom(); hapticSelection(); preload(i); }
-    };
-    function preload(i) {
-      [i - 1, i + 1, i + 2].forEach(k => { const p = lightboxState.photos[k]; if (p) { const im = new Image(); im.decoding = 'async'; im.src = p.url; } });
-    }
-
-    vp.addEventListener('pointerdown', e => {
-      if (!lightboxState.photos.length || (e.pointerType === 'mouse' && e.button !== 0)) return;
-      down = true; axis = null; dx = 0; sx = e.clientX; sy = e.clientY; st = Date.now(); w = vp.clientWidth;
-      const t = track(); if (t) t.style.transition = 'none';
-      try { vp.setPointerCapture(e.pointerId); } catch (_) {}
-    });
-    vp.addEventListener('pointermove', e => {
-      if (!down) return;
-      dx = e.clientX - sx;
-      const dy = e.clientY - sy;
-      if (!axis && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
-      if (axis !== 'x') return;
-      const i = lightboxState.index, last = lightboxState.photos.length - 1;
-      const eff = ((i === 0 && dx > 0) || (i === last && dx < 0)) ? dx * 0.3 : dx;   // «резинка» на краях
-      paint(-i * w + eff);
-    });
-    const end = cancelled => {
-      if (!down) return;
-      down = false;
-      if (axis !== 'x') { const t = track(); if (t) t.style.transition = ''; return; }
-      const v = cancelled ? 0 : dx / Math.max(1, Date.now() - st);
-      const d = cancelled ? 0 : dx;
-      let i = lightboxState.index;
-      if ((d < -w * 0.18 || v < -0.45)) i++;
-      else if ((d > w * 0.18 || v > 0.45)) i--;
-      settle(i);
-    };
-    vp.addEventListener('pointerup', () => end(false));
-    vp.addEventListener('pointercancel', () => end(true));
-    window.addEventListener('resize', () => {
-      if (!lightboxOpen) return;
-      const t = track(); if (!t) return;
-      t.style.transition = 'none';
-      t.style.transform = `translate3d(${-lightboxState.index * vp.clientWidth}px,0,0)`;
-    });
-
-    /* Соседние фото подгружаем сразу при открытии */
-    const origOpen = window.openPhotoLightbox;
-    window.openPhotoLightbox = function () {
-      const r = origOpen.apply(this, arguments);
-      preload(lightboxState.index);
-      return r;
-    };
-  }
 })();
 </script>
 <!-- ===== конец блока «отзывы без мерцания» ===== -->
@@ -11733,28 +11746,20 @@ window.addEventListener('unhandledrejection', (e) => {
 </style>
 <script id="dl-reviews-fix-js">
 (function () {
-  /* --- 1. Без мерцания: фото грузятся сразу и декодируются синхронно --- */
-  ['reviewPhotoGridHTML', 'renderAllPhotosGallery'].forEach(name => {
-    const orig = window[name];
-    if (typeof orig !== 'function') return;
-    window[name] = function () {
-      return orig.apply(this, arguments)
-        .replace(/ loading="lazy"/g, ' loading="eager"')
-        .replace(/ decoding="async"/g, ' decoding="sync"');
-    };
-  });
-
   /* --- 2. «Показать ещё»: защита от двойного нажатия и от дублей --- */
   let moreInflight = false;
   window.loadMoreReviews = async function () {
     if (moreInflight || reviewsLoadInflight) return;
+    if (reviewsLoadedSort !== reviewSort) return loadReviews(true);
+    const revision = reviewsRevision;
     moreInflight = true;
     const btn = document.querySelector('#reviews-content button[onclick="loadMoreReviews()"]');
     if (btn) { btn.disabled = true; btn.textContent = 'Загружаем…'; }
     try {
       const offset = reviewListCache.length;
       const data = await apiFetch('/api/reviews', { sort: reviewSort, limit: 30, offset }, { timeoutMs: 10000, retries: 1 });
-      if (!data?.ok) throw new Error('reviews');
+      if (revision !== reviewsRevision) return;
+      if (!data?.ok || !Array.isArray(data.reviews)) throw new Error('reviews');
       const seen = new Set(reviewListCache.map(r => String(r.id)));
       const fresh = (data.reviews || []).map(normalizeReview).filter(r => !seen.has(String(r.id)));
       reviewListCache = reviewListCache.concat(fresh);
@@ -11762,10 +11767,11 @@ window.addEventListener('unhandledrejection', (e) => {
       // fingerprint не сбрасываем — иначе при следующем заходе список откатится к первым 30
       renderReviewsPage({ stats: data.stats || lastReviewsStats, has_more: data.has_more });
     } catch (_) {
-      showToast('Не удалось загрузить ещё отзывы');
+      if (revision === reviewsRevision) showToast('Не удалось загрузить ещё отзывы');
       if (btn) { btn.disabled = false; btn.textContent = 'Показать ещё'; }
     } finally {
       moreInflight = false;
+      if (btn?.isConnected) { btn.disabled = false; btn.textContent = 'Показать ещё'; }
     }
   };
 
@@ -11777,10 +11783,51 @@ window.addEventListener('unhandledrejection', (e) => {
   const track = () => document.getElementById('photo-lightbox-track');
 
   function preload(i) {
-    [i - 1, i + 1, i + 2].forEach(k => {
-      const p = lightboxState.photos[k];
-      if (p) { const im = new Image(); im.decoding = 'async'; im.src = p.url; }
-    });
+    const t = track();
+    if (!t) return;
+    // Keep only nearby full-size photos in memory, even with hundreds of reviews.
+    for (const slide of t.querySelectorAll('[data-populated]')) {
+      if (Math.abs(Number(slide.dataset.populated) - i) > 2) {
+        slide.replaceChildren();
+        delete slide.dataset.populated;
+      }
+    }
+    const previews = Array.from(document.querySelectorAll(
+      '.op-photo img, .oc-thumb img, .cat-slide img, .reviews-photo-cell img, .review-photo-thumb img, .sr-gallery img, .my-review-photos img'
+    )).filter(img => img.complete && img.naturalWidth);
+    for (const k of [i, i + 1, i - 1, i + 2, i - 2]) {
+      const photo = lightboxState.photos[k], slide = t.children[k];
+      if (!photo || !slide || slide.dataset.populated) continue;
+      slide.dataset.populated = String(k);
+      const full = new Image();
+      full.alt = 'Фото ' + (k + 1);
+      full.decoding = 'async';
+      full.fetchPriority = k === i ? 'high' : 'low';
+      const url = new URL(photo.url, document.baseURI).href;
+      const preview = previews.find(img => img.src === url || img.dataset.dlOrig === url ||
+        (img.dataset.fn && url.endsWith('/static/catalog/' + encodeURIComponent(img.dataset.fn))));
+      if (preview) {
+        // Copy the already decoded pixels. A clone can start another network request.
+        const canvas = document.createElement('canvas');
+        const ratio = Math.min(1, 800 / Math.max(preview.naturalWidth, preview.naturalHeight));
+        canvas.width = Math.max(1, Math.round(preview.naturalWidth * ratio));
+        canvas.height = Math.max(1, Math.round(preview.naturalHeight * ratio));
+        canvas.style.cssText = 'width:100%;height:100%;object-fit:contain;pointer-events:none';
+        try {
+          canvas.getContext('2d').drawImage(preview, 0, 0, canvas.width, canvas.height);
+          slide.append(canvas);
+        } catch (_) {}
+      }
+      const generation = slide.mediaLoad = {};
+      full.onload = async () => {
+        try { await full.decode?.(); } catch (_) {}
+        if (slide.isConnected && slide.mediaLoad === generation && slide.dataset.populated && full.naturalWidth) slide.replaceChildren(full);
+      };
+      full.onerror = () => {
+        if (slide.mediaLoad === generation && !slide.firstChild && slide.dataset.populated) slide.textContent = 'Фото недоступно';
+      };
+      full.src = url;
+    }
   }
 
   // при открытии / перерисовке просто ставим scrollLeft на нужное фото
@@ -11863,7 +11910,10 @@ window.addEventListener('unhandledrejection', (e) => {
     if (!el || !el.classList || !box || !box.contains(el)) return;
     if (!el.matches('.review-photos, .reviews-photos-grid')) return;
     const k = keyOf(el);
-    if (k) saved.set(k, el.scrollLeft);
+    if (k) {
+      saved.set(k, el.scrollLeft);
+      if (saved.size > 150) saved.delete(saved.keys().next().value);
+    }
   }, true);
 
   function restore(root) {
@@ -11910,14 +11960,23 @@ window.addEventListener('unhandledrejection', (e) => {
 
   // ленты в отзывах (подключаем к новым по мере появления)
   const bound = new WeakSet();
-  function bindStrips(root) {
-    root.querySelectorAll('.review-photos, .reviews-photos-grid, .my-review-photos').forEach(el => {
-      if (bound.has(el)) return;
-      bound.add(el);
-      settle(el, '.review-photo-thumb, .reviews-photo-cell, img');
-    });
+  const strips = '.review-photos, .reviews-photos-grid, .my-review-photos';
+  function bindStrip(el) {
+    if (bound.has(el)) return;
+    bound.add(el);
+    settle(el, '.review-photo-thumb, .reviews-photo-cell, img');
   }
-  new MutationObserver(() => bindStrips(document)).observe(document.body, { childList: true, subtree: true });
+  function bindStrips(root) {
+    if (root.matches?.(strips)) bindStrip(root);
+    root.querySelectorAll(strips).forEach(bindStrip);
+  }
+  new MutationObserver(records => {
+    for (const record of records) {
+      for (const node of record.addedNodes) {
+        if (node.nodeType === 1 && node.isConnected) bindStrips(node);
+      }
+    }
+  }).observe(document.body, { childList: true, subtree: true });
   bindStrips(document);
 })();
 </script>
@@ -12176,16 +12235,6 @@ window.addEventListener('unhandledrejection', (e) => {
   #tab-catalog .cat-chips { padding: 2px 0 4px; }
 </style>
 
-<script id="dl-catalog-placeholder-fix">
-(function () {
-  function fix() {
-    const i = document.getElementById('dl-catalog-search');
-    if (i) i.placeholder = 'Найти куклу или персонажа';
-    else setTimeout(fix, 400);
-  }
-  fix();
-})();
-</script>
 <style id="dl-home-ref-css">
   .brand::after{content:"✦";font-size:.5em;margin-left:5px;vertical-align:super}
   .greeting h1{font-size:27px;font-weight:800;letter-spacing:-.4px}
@@ -12286,11 +12335,10 @@ window.addEventListener('unhandledrejection', (e) => {
 
   function recCard(p) {
     const img = catalogImages(p)[0];
-    const src = img && window.dlThumbUrl ? (window.dlThumbUrl(img, 480) || img) : img;
     const sale = Number(p.discount_percent) > 0 && Number(p.old_price) > Number(p.price);
-    return `<div class="rec-card" role="button" tabindex="0" onclick="openRecommended('${escapeAttr(String(p.id))}')">
+    return `<div class="rec-card" data-media-key="${escapeAttr(p.id)}" role="button" tabindex="0" onclick="openRecommended('${escapeAttr(String(p.id))}')">
       <span class="rec-heart" onclick="event.stopPropagation();comingSoon('Избранное')"><svg class="icon"><use href="#icon-heart"/></svg></span>
-      <div class="rec-img">${src ? `<img src="${escapeAttr(src)}" alt="" loading="lazy" decoding="async">` : ''}</div>
+      <div class="rec-img">${img ? `<img ${previewAttributes(img, 480)} alt="" loading="lazy" decoding="async">` : ''}</div>
       <div class="rec-name">${escapeHtml(p.name)}</div>
       <div class="rec-price">${escapeHtml(formatRub(p.price))}${sale ? `<s>${escapeHtml(formatRub(p.old_price))}</s>` : ''}</div>
     </div>`;
@@ -12306,12 +12354,12 @@ window.addEventListener('unhandledrejection', (e) => {
     if (!userId) return;
     try {
       const d = await apiFetch('/api/catalog/recommended', {}, { timeoutMs: 10000, retries: 1 });
-      if (!d?.ok) return;
-      recItems = d.products || [];
+      if (!d?.ok || !Array.isArray(d.products)) return;
+      recItems = d.products.filter(p => p?.id != null);
       const grid = document.getElementById('rec-grid');
       const section = document.getElementById('rec-section');
       if (grid && section) {
-        grid.innerHTML = recItems.map(recCard).join('');
+        renderMediaCards(grid, recItems.map(recCard).join(''));
         section.hidden = !recItems.length;
       }
     } catch (_) {}
@@ -12325,7 +12373,6 @@ window.addEventListener('unhandledrejection', (e) => {
 
 
 <style id="dl-home-ref-fix">
-  html:not([data-theme="dark"]):not([data-seasonal-theme="halloween"]){--bg:#FDF2F8}
 
   .greeting h1{font-size:23px;letter-spacing:-.3px}
   .greeting p{font-size:13px;margin-bottom:14px}
@@ -12372,7 +12419,6 @@ window.addEventListener('unhandledrejection', (e) => {
   .rec-price{font-size:18px}
 </style>
 <style id="dl-home-pixel">
-  html:not([data-theme="dark"]):not([data-seasonal-theme="halloween"]){--bg:#FCEFF5}
   html:not([data-theme="dark"]):not([data-seasonal-theme="halloween"]) #tab-home,
   html:not([data-theme="dark"]):not([data-seasonal-theme="halloween"]) .nav-item.active{--pink-accent:#E2679A}
   .nav-item.active{color:var(--pink-accent)}
