@@ -9258,7 +9258,7 @@ window.addEventListener('unhandledrejection', (e) => {
       <div><div class="op-lbl">${escapeHtml(s.label)}</div>${i === 0 && o.created_date ? `<div class="op-date">${escapeHtml(o.created_date)}</div>` : ''}</div></div>`).join('');
     const sub = st === 'done' ? 'Заказ получен' : st === 'transit' ? 'Ожидаем доставку в Россию' : 'Готовим заказ к отправке';
     page.innerHTML = `<div class="op-wrap">
-      <div class="op-top"><button type="button" class="op-back" onclick="closeOrderPage()"><svg class="icon"><use href="#icon-chevron-left"/></svg>Мои заказы</button></div>
+      <div class="op-top"><button type="button" class="op-back" onclick="closeOrderPage()"><svg class="icon"><use href="#icon-chevron-left"/></svg>Мои заказы</button><button type="button" onclick="openSheet('contact')" aria-label="Ещё" style="font-size:26px;letter-spacing:2px;color:var(--pink-accent);font-weight:800">•••</button></div>
       <div class="op-card">
         <div class="op-head">
           <button type="button" class="op-photo" ${photos.length ? `onclick="openOrderPhoto('${escapeAttr(String(o.id))}',0)"` : 'disabled'}>
@@ -9280,7 +9280,7 @@ window.addEventListener('unhandledrejection', (e) => {
   };
 })();
 </script>
-</body> <script>). -->
+
 <style id="sr-required-css">
   .sr-req { color: #C4324A; margin-left: 2px; }
   .sr-field-error { display: none; font-size: 11.5px; font-weight: 700; color: #C4324A; margin-top: 6px; line-height: 1.35; }
