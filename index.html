@@ -3139,11 +3139,29 @@ function startBootstrapRequest() {
   };
   const used = new Set(), t0 = Date.now();
   let parts = null;
+  // Мгновенный старт: показываем сохранённые данные, свежие подтягиваем фоном.
+  const cacheKey = 'dl_boot_v1_' + userId;
+  let servedCache = false;
+  try {
+    const c = JSON.parse(localStorage.getItem(cacheKey) || 'null');
+    if (c && c.parts && Date.now() - c.t < 12 * 3600 * 1000 && c.parts.orders && c.parts.recommended) {
+      parts = c.parts; servedCache = true;
+    }
+  } catch (_) {}
+  function refreshAfterCache() {
+    if (!window.__dlBootReady) { setTimeout(refreshAfterCache, 300); return; }
+    Promise.allSettled([
+      window.loadRecommended?.(), loadOrders(false), loadFortuneStatus({ silent: true }), loadLoyalty(),
+      loadBanners(), window.loadNewArrivals?.(true), loadNotifications(false), loadThemeConfig()
+    ]).catch(() => {});
+  }
   window.__dlBoot = (async () => {
     try {
       const d = await orig('/api/me/bootstrap', {}, { timeoutMs: 6500, retries: 0 });
       if (d && d.ok) {
-        parts = d.parts;
+        try { localStorage.setItem(cacheKey, JSON.stringify({ t: Date.now(), parts: d.parts })); } catch (_) {}
+        if (servedCache) { parts = null; setTimeout(refreshAfterCache, 0); }
+        else parts = d.parts;
         const chat = d.parts?.support_badge?.body;
         if (chat?.ok && !window.__supportReady) {
           window.__dlChatCount=chat.unread;
@@ -3164,7 +3182,8 @@ function startBootstrapRequest() {
     const key = MAP[path];
     if (key && !used.has(key) && Date.now() - t0 < 20000) {
       used.add(key);
-      if (key === 'orders') {
+      if (servedCache) { /* данные из сохранённого снимка, ждать сеть не нужно */ }
+      else if (key === 'orders') {
         await Promise.race([window.__dlBoot, new Promise(resolve => setTimeout(resolve, 1200))]);
       } else await window.__dlBoot;
       const p = parts && parts[key];
@@ -7871,6 +7890,7 @@ function continueBootstrapAfterConsent() {
   const preloaderCap = setTimeout(hidePreloader, 2500);
   setTimeout(recordMiniAppOpen, 6000);
   bootTask = loadAppData().then(() => {
+    window.__dlBootReady = true;
     retry.hidden = true;
     retry.onclick = null;
     hidePreloader();
@@ -12636,6 +12656,60 @@ button:disabled{opacity:.55;cursor:default}.primary{flex-shrink:0}.voicebox{back
 @media(max-height:735px){.phone .welcome{padding:6px 3px}.welcome-logo{height:56px;margin-bottom:8px}.welcome-logo img{height:56px;width:56px}.welcome p{margin-bottom:16px}.topic-btn{min-height:84px;gap:7px;padding:10px 3px}.topic-icon{width:40px;height:40px;border-radius:14px}.topic-grid{gap:9px}}
 @media(max-width:365px){.topic-btn{font-size:13px}.welcome p{font-size:13px}.topic-grid{gap:8px}.phone .welcome{padding-left:0;padding-right:0}}
 
+
+
+/* ===== Чат поддержки: чистый и воздушный вид (всё только для телефона) ===== */
+.phone{--ink:#2b1a24;--muted:#8a7480;--rose:#d63d78;--hair:#f1e6ec;background:#fff}
+.phone .head{background:rgba(255,255,255,.86);backdrop-filter:saturate(1.6) blur(18px);-webkit-backdrop-filter:saturate(1.6) blur(18px);border-bottom:1px solid var(--hair);padding-bottom:11px;position:relative;z-index:2}
+.phone .head b{font-size:17px;font-weight:650;letter-spacing:-.3px;color:var(--ink)}
+.phone .head .avatar{width:42px;height:42px;box-shadow:0 0 0 1px #fff,0 2px 8px rgba(190,60,110,.18)}
+.phone .online-text{color:#3b9a74;font-size:12.5px}
+.phone.chat-bg,.phone .thread{background:#fdf8fb;background-image:none}
+.phone .thread{padding:18px 14px 14px;gap:8px}
+.phone .today{background:transparent;color:#a08a96;font-size:12px;font-weight:550;letter-spacing:.2px;padding:6px 0 10px}
+.phone .bubble{max-width:80%;border-radius:22px 22px 22px 6px;background:#fff;box-shadow:0 1px 2px rgba(80,30,55,.05),0 0 0 1px #f3e8ee;padding:11px 15px 9px;font-size:15.5px;line-height:1.38;color:var(--ink)}
+.phone .bubble.out,.phone .out{background:linear-gradient(160deg,#fde3ee,#fbd4e5);box-shadow:none;border-radius:22px 22px 6px 22px;color:#3a1829}
+.phone .meta{color:#b49aa8;font-size:11px;margin-top:5px}
+.phone .out .meta{color:#b06487}
+.phone .reply{background:rgba(255,255,255,.7);border-left:3px solid var(--rose);border-radius:6px 14px 14px 6px;padding:7px 11px}
+.phone .reply img{border-radius:9px;height:46px;width:42px}
+.phone .reply b{color:var(--rose);font-size:13px;font-weight:650}
+.phone .offer{border-radius:24px 24px 24px 6px;border:0;box-shadow:0 1px 2px rgba(80,30,55,.05),0 8px 24px rgba(160,60,110,.08);padding:14px}
+.phone .offer .pic{border-radius:16px;background:#fbf1f6}
+.phone .primary{border-radius:16px;height:48px;font-weight:650;letter-spacing:-.1px;box-shadow:0 6px 16px rgba(214,61,120,.22)}
+.phone .composer{background:rgba(255,255,255,.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--hair);padding-top:10px;gap:10px}
+.phone .composer .field{height:46px;border:1px solid #efe1e8;background:#fdf8fb;border-radius:24px;padding:0 14px;box-shadow:inset 0 1px 2px rgba(120,40,80,.03)}
+.phone .composer .field:focus-within{border-color:#f0a9c6;background:#fff;box-shadow:0 0 0 4px rgba(214,61,120,.08)}
+.phone .composer>button:first-child{width:40px;height:40px;border-radius:50%;color:#a48a98;display:grid;place-items:center}
+.phone .mic{width:46px;height:46px;box-shadow:0 6px 16px rgba(214,61,120,.25)}
+/* приветствие и «быстрые обращения» */
+.phone .welcome{max-width:440px;padding:20px 4px 28px}
+.phone .welcome h2{font-size:26px;font-weight:700;letter-spacing:-.8px;color:var(--ink)}
+.phone .welcome p{font-size:15px;line-height:1.45;color:var(--muted);margin:8px auto 28px;max-width:320px}
+.phone .topic-grid{gap:12px}
+.phone .topic-btn{min-height:112px;border-radius:22px;border:1px solid #f4e7ee;background:#fff;box-shadow:0 1px 2px rgba(80,30,55,.04),0 10px 26px rgba(160,60,110,.06);font-size:14.5px;font-weight:600;color:var(--ink);gap:10px;letter-spacing:-.15px;transition:transform .15s ease,box-shadow .15s ease}
+.phone .topic-btn:active{transform:scale(.975);background:#fff;box-shadow:0 1px 2px rgba(80,30,55,.04)}
+.phone .topic-icon{width:50px;height:50px;border-radius:17px;background:#fdeef4;color:var(--rose)}
+.phone .sheet .topic-btn{min-height:98px}
+/* шторки */
+.phone .sheetdim{background:rgba(40,16,30,.38)}
+.phone .sheet{background:#fff;border-radius:30px 30px 0 0;padding:10px 20px calc(22px + var(--safe-b,env(safe-area-inset-bottom)));box-shadow:0 -10px 40px rgba(60,20,40,.12)}
+.phone .handle{width:38px;height:5px;background:#e8dbe2;margin:2px auto 18px}
+.phone .sheet h2{font-size:23px;font-weight:700;letter-spacing:-.6px;color:var(--ink);margin:2px 0 14px}
+.phone .sheet>p{font-size:15px;color:var(--muted);padding:2px 0 14px;line-height:1.45}
+.phone .close{width:32px;height:32px;top:16px;right:16px;background:#f6eef2;color:#8c6e7d}
+.phone .sheet input[type=search],.phone .sheet #topic-search{background:#f9f2f6;border:1px solid transparent;border-radius:16px;padding:14px 16px;margin:2px 0 12px;font-size:16px}
+.phone .sheet #topic-search:focus{background:#fff;border-color:#f0a9c6;outline:0;box-shadow:0 0 0 4px rgba(214,61,120,.08)}
+.phone .sheet .pick{display:flex;align-items:center;gap:14px;padding:12px 4px;border-bottom:1px solid #f6eef2;border-radius:0;min-height:76px}
+.phone .sheet .pick:last-child{border-bottom:0}
+.phone .sheet .pick:active{background:#fdf6f9}
+.phone .sheet .pick .pic,.phone .sheet .pick .thumb{width:58px;height:58px;border-radius:15px;background:#f9f0f5}
+.phone .sheet .pick b{font-size:15.5px;font-weight:600;letter-spacing:-.2px;color:var(--ink);line-height:1.25;display:block}
+.phone .sheet .pick small{font-size:13px;color:var(--muted);margin-top:3px}
+.phone .sheet .pick .label{margin-top:6px;padding:3px 9px;border-radius:20px;font-size:11.5px;background:#fdeef4;color:#c23a72;display:inline-flex}
+.phone .sheet .link,.phone .sheet .close-list{color:var(--rose);font-weight:650;padding:14px 0}
+.phone .attachbar{background:#fff;border-top:1px solid var(--hair);padding:10px 16px;font-size:13.5px;color:#a33d68}
+.phone .down-btn{border:0;box-shadow:0 6px 20px rgba(120,40,80,.16)}
 
 /* Диалог остаётся над клавиатурой, а сообщения выравниваются по нижнему краю. */
 .phone .thread{overflow-anchor:none;scrollbar-width:none;overscroll-behavior:contain;touch-action:pan-y pinch-zoom;-webkit-overflow-scrolling:touch}
