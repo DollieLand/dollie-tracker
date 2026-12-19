@@ -2054,7 +2054,6 @@ try {
   <small class="build-number">DollieLand · v8</small>
 </div>
 
-<div id="dl-build" style="position:fixed;left:6px;bottom:4px;z-index:99999;font:10px monospace;color:#999;pointer-events:none">build 1219-11</div>
 <div class="consent-gate" id="consent-gate" role="dialog" aria-modal="true" aria-label="Согласие с условиями использования">
   <div class="consent-card">
     <div class="consent-icon"><svg class="icon"><use href="#icon-shield"/></svg></div>
@@ -12501,12 +12500,25 @@ window.addEventListener('unhandledrejection', (e) => {
     } finally { box.dataset.loading = ''; }
   }
 
+  const host = document.getElementById('sheet-catalog-product-content');
   function check() {
-    const box = document.getElementById('cat-reviews');
+    if (!host) return;
+    let box = host.querySelector('#cat-reviews');
+    // Любая версия карточки товара: если блока нет, добавляем его в конец сами
+    if (!box && host.dataset.pid && host.querySelector('.sheet-header, .cat-gallery')) {
+      box = document.createElement('section');
+      box.className = 'cat-reviews';
+      box.id = 'cat-reviews';
+      box.dataset.pid = host.dataset.pid;
+      host.appendChild(box);
+    }
+    if (box && box.dataset.pid !== host.dataset.pid) box.dataset.pid = host.dataset.pid;
     if (box && box.dataset.filled !== '1') fill(box);
   }
-  const host = document.getElementById('sheet-catalog-product-content');
-  if (host) new MutationObserver(check).observe(host, { childList: true, subtree: false });
+  if (host) {
+    new MutationObserver(check).observe(host, { childList: true });
+    new MutationObserver(check).observe(document.getElementById('sheet-catalog-product') || host, { attributes: true, attributeFilter: ['class'] });
+  }
 })();
 </script>
 <style>
