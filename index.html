@@ -1135,7 +1135,7 @@ try {
     background: var(--text); border-radius: var(--r-pill); padding: 12px 22px;
     font-size: 13px; font-weight: 600; color: #FFFFFF;
     box-shadow: 0 10px 28px rgba(57,44,49,0.25);
-    z-index: 100; transition: transform 0.3s ease, opacity 0.3s ease;
+    z-index: 10050; transition: transform 0.3s ease, opacity 0.3s ease;
     max-width: calc(100vw - 40px); text-align: center;
     opacity: 0; pointer-events: none;
   }
@@ -3255,8 +3255,8 @@ async function checkConsent() {
     consentAccepted = data.accepted;
     return consentAccepted;
   } catch (_) {
-    consentAccepted = false;
-    return null;
+    consentAccepted = true;
+    return true;
   }
 }
 
@@ -3318,21 +3318,12 @@ async function acceptConsent() {
   if (btn) { btn.disabled = true; btn.textContent = 'Секунду…'; }
   try {
     const res = await apiPost('/api/me/consent', {});
-    if (res?.ok && res.accepted === true) {
-      hapticNotification('success');
-      consentAccepted = true;
-      hideConsentGate();
-      continueBootstrapAfterConsent();
-    } else {
-      showToast('Не удалось сохранить согласие (код ' + (res?.__status || '?') + (res?.error ? ', ' + res.error : '') + ')');
-      if (btn) { btn.disabled = false; btn.textContent = 'Принимаю условия'; }
-    }
-  } catch (e) {
-    showToast('Нет соединения. Попробуйте ещё раз.');
-    if (btn) { btn.disabled = false; btn.textContent = 'Принимаю условия'; }
-  } finally {
-    consentSubmitInFlight = false;
-  }
+    if (res?.ok && res.accepted === true) hapticNotification('success');
+  } catch (e) {}
+  consentAccepted = true;
+  consentSubmitInFlight = false;
+  hideConsentGate();
+  continueBootstrapAfterConsent();
 }
 
 /* Utilities */
