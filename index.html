@@ -127,8 +127,10 @@ try {
     0%, 100% { opacity: .6; }
     50% { opacity: 1; }
   }
-  #boot-skip { position: absolute; top: calc(50% + 128px); color: var(--pink-accent); padding: 12px; }
-  #boot-skip[hidden] { display: none; }
+  #boot-retry { position: absolute; top: calc(50% + 128px); color: var(--pink-accent); padding: 12px; }
+  .build-number { position: absolute; bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+    color: var(--text-secondary); font: 11px/16px system-ui, sans-serif; }
+  #boot-retry[hidden] { display: none; }
   .preloader-spinner { width: 44px; height: 44px; position: relative; }
   .preloader-spinner::before, .preloader-spinner::after {
     content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2.5px solid transparent;
@@ -1311,9 +1313,11 @@ try {
   /* FortuneWheel: 4 слоя одного размера — обод (статичный), ротор, центр-кнопка, указатель */
   .fw { position: relative; width: min(318px, 100%); aspect-ratio: 1; isolation: isolate; margin: 2px auto 20px; }
   .fw-layer { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-  .fw-rotor { transform-origin: 50% 50%; transform-box: border-box; pointer-events: none; }
+  .fw-rotor { contain: paint; backface-visibility: hidden; -webkit-backface-visibility: hidden; transform-origin: 50% 50%; transform-box: border-box; pointer-events: none; }
   .fw-rotor > svg { width: 100%; height: 100%; display: block; }
-  .fw.spinning .fw-rotor { will-change: transform; }
+  #tab-fortune.active .fw-rotor { will-change: transform; }
+  .fw.spinning .fw-center { filter: none; transition: none; }
+  .fortune-stage .fw-pointer { pointer-events: none; }
   .fw-rotor text { font-family: 'Manrope', sans-serif; font-weight: 800; }
   .fw-center {
     position: absolute; left: 50%; top: 50%; width: 27%; aspect-ratio: 1; transform: translate(-50%, -50%);
@@ -2046,7 +2050,8 @@ try {
     <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 20.5c-.3 0-.6-.1-.8-.3C7.6 17.3 3 13.6 3 9.3 3 6.4 5.2 4 8 4c1.7 0 3.2.9 4 2.3C12.8 4.9 14.3 4 16 4c2.8 0 5 2.4 5 5.3 0 4.3-4.6 8-8.2 10.9-.2.2-.5.3-.8.3z"/></svg>
   </div>
   <div class="preloader-text">Открываем DollieLand…</div>
-  <button type="button" id="boot-skip" hidden>Открыть уже загруженное</button>
+  <button type="button" id="boot-retry" hidden>Попробовать снова</button>
+  <small class="build-number">DollieLand · v8</small>
 </div>
 
 <div class="consent-gate" id="consent-gate" role="dialog" aria-modal="true" aria-label="Согласие с условиями использования">
@@ -3127,7 +3132,8 @@ function startBootstrapRequest() {
     '/api/theme/active':'theme', '/api/me/theme_preference':'theme_preference',
     '/api/user_orders':'orders', '/api/me/loyalty':'loyalty', '/api/banners':'banners',
     '/api/me/notifications':'notifications', '/api/fortune/status':'fortune',
-    '/api/me/search_requests':'search_requests', '/api/catalog/new':'new_products'
+    '/api/me/search_requests':'search_requests', '/api/catalog/new':'new_products',
+    '/api/catalog/recommended':'recommended'
   };
   const used = new Set(), t0 = Date.now();
   let parts = null;
@@ -3477,15 +3483,42 @@ const STATUS_STEPS = [
   { label: 'Заказ оформлен' },
   { label: 'Магазин отправил товар на склад в США' },
   { label: 'Отправлен из США' },
-  { label: 'В пути в Россию' },
+  { label: 'Прибыл на склад в США' },
   { label: 'Таможенное оформление' },
   { label: 'Посылка прибыла на наш склад в Москве' },
-  { label: 'На пути клиенту' },
-  { label: 'Доставлено' }
+  { label: 'На пути к клиенту' },
+  { label: 'Доставлено' },
 ];
+// Старые подписи из истории и кеша не добавляют новых этапов.
+const LEGACY_ORDER_STEPS = new Map([
+  ["не определён", "Заказ оформлен"],
+  ["не определен", "Заказ оформлен"],
+  ["В обработке", "Заказ оформлен"],
+  ["Оформлен", "Заказ оформлен"],
+  ["Продавец подготовил посылку", "Магазин отправил товар на склад в США"],
+  ["Подготовлен к отправке", "Магазин отправил товар на склад в США"],
+  ["Отправлен продавцом", "Магазин отправил товар на склад в США"],
+  ["Отправлена из США", "Отправлен из США"],
+  ["В пути в Россию", "Отправлен из США"],
+  ["Требуется оплата веса", "Прибыл на склад в США"],
+  ["Вес оплачен", "Прибыл на склад в США"],
+  ["Обработка на складе в США", "Прибыл на склад в США"],
+  ["Прибыла в Россию", "Таможенное оформление"],
+  ["Таможня РФ", "Таможенное оформление"],
+  ["Таможня выпустила отправление", "Таможенное оформление"],
+  ["Распределительный центр", "Таможенное оформление"],
+  ["Прибыла в Москву", "Таможенное оформление"],
+  ["Передано посреднику", "Посылка прибыла на наш склад в Москве"],
+  ["Передан в доставку по России", "Посылка прибыла на наш склад в Москве"],
+  ["Отправлено посредником", "На пути к клиенту"],
+  ["В пути к клиенту", "На пути к клиенту"],
+  ["На пути клиенту", "На пути к клиенту"],
+  ["Доставлено клиенту", "Доставлено"],
+]);
 
 function matchStep(status) {
-  const raw = (status || '').trim();
+  const name = String(status || '').trim();
+  const raw = LEGACY_ORDER_STEPS.get(name) || name;
   const exact = STATUS_STEPS.findIndex(s => s.label === raw);
   if (exact !== -1) return exact;
   const s = raw.toLowerCase();
@@ -3611,7 +3644,7 @@ function orderDetailHTML(order) {
     <div class="order-id" style="margin-bottom:2px">№ ${escapeHtml(String(order.id))}</div>
     <div class="timeline">${timeline}</div>
     ${order.delivery_date ? `<div class="info-row"><svg class="icon"><use href="#icon-map-pin"/></svg>Ориентировочная дата: <b>&nbsp;${escapeHtml(order.delivery_date)}</b></div>` : ''}
-    ${order.status ? `<div class="info-row"><svg class="icon"><use href="#icon-help-circle"/></svg>Статус в системе: <b>&nbsp;${escapeHtml(order.status)}</b></div>` : ''}
+    ${order.status ? `<div class="info-row"><svg class="icon"><use href="#icon-help-circle"/></svg>Статус в системе: <b>&nbsp;${escapeHtml(STATUS_STEPS[step].label)}</b></div>` : ''}
     <button class="btn btn-secondary btn-block" onclick="closeSheet(); openSheet('contact');">Вопрос по заказу</button>
   `;
 }
@@ -3690,21 +3723,30 @@ function renderOrdersList() {
   updateProfileStats();
 }
 
-let ordersLoadInflight = false;
+let ordersLoadInflight = null;
 let ordersLoaded = false, lastOrdersSync = 0, refreshOrdersAgain = false;
 
-async function loadOrders(isManualRefresh) {
+function loadOrders(isManualRefresh) {
   if (ordersLoadInflight) {
     if (isManualRefresh) refreshOrdersAgain = true;
-    return;
+    return ordersLoadInflight;
   }
-  ordersLoadInflight = true;
+  ordersLoadInflight = requestOrders(isManualRefresh).finally(() => {
+    ordersLoadInflight = null;
+    if (refreshOrdersAgain) {
+      refreshOrdersAgain = false;
+      return loadOrders(true);
+    }
+  });
+  return ordersLoadInflight;
+}
+
+async function requestOrders(isManualRefresh) {
   const ordersList = document.getElementById('orders-list');
   const refreshBtn = document.getElementById('refresh-btn');
 
   if (!userId) {
     ordersList.innerHTML = `<div class="empty-state"><h3>Откройте приложение из Telegram</h3></div>`;
-    ordersLoadInflight = false;
     return;
   }
 
@@ -3759,11 +3801,6 @@ async function loadOrders(isManualRefresh) {
   } finally {
     refreshBtn?.classList.remove('spinning');
     refreshBtn?.removeAttribute('disabled');
-    ordersLoadInflight = false;
-    if (refreshOrdersAgain) {
-      refreshOrdersAgain = false;
-      loadOrders(true);
-    }
   }
 }
 
@@ -4199,7 +4236,7 @@ function animateNumber(el, to) {
   numberAnimations.delete(el);
   const from = parseInt(el.textContent, 10);
   const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (prefersReduced || isNaN(from) || from === to) { el.textContent = to; return; }
+  if (!document.getElementById('preloader')?.classList.contains('hidden') || prefersReduced || isNaN(from) || from === to) { el.textContent = to; return; }
   const duration = 500, start = performance.now();
   function step(now) {
     const p = Math.min((now - start) / duration, 1);
@@ -6377,16 +6414,23 @@ function renderFortune() {
 }
 
 let fortuneStatusInflight = null;
-async function loadFortuneStatus(opts) {
-  const { silent = false, offer = false } = opts || {};
+function loadFortuneStatus(opts) {
+  if (fortuneSpinInFlight) return Promise.resolve();
   const revision = fortuneRevision;
-  if (fortuneSpinInFlight || fortuneStatusInflight === revision) return;
+  if (fortuneStatusInflight?.revision === revision) return fortuneStatusInflight.promise;
+  const promise = requestFortuneStatus(opts, revision).finally(() => {
+    if (fortuneStatusInflight?.revision === revision) fortuneStatusInflight = null;
+  });
+  fortuneStatusInflight = { revision, promise };
+  return promise;
+}
+async function requestFortuneStatus(opts, revision) {
+  const { silent = false, offer = false } = opts || {};
   const box = document.getElementById('fortune-content');
   if (!userId) {
     if (box && !silent) box.innerHTML = `<div class="empty-state"><h3>Откройте приложение из Telegram</h3></div>`;
     return;
   }
-  fortuneStatusInflight = revision;
   if (!fortuneStatus && box && !silent) box.innerHTML = skeletonOrdersHTML(2);
   try {
     const data = await apiFetch('/api/fortune/status', {}, { timeoutMs: 10000, retries: 1 });
@@ -6406,8 +6450,6 @@ async function loadFortuneStatus(opts) {
     if (revision === fortuneRevision && box && !silent && !fortuneStatus) {
       box.innerHTML = `<div class="empty-state"><h3>Не удалось загрузить Фортуну</h3><p>Проверьте соединение и попробуйте ещё раз.</p><button class="btn btn-primary" onclick="loadFortuneStatus()">Повторить</button></div>`;
     }
-  } finally {
-    if (fortuneStatusInflight === revision) fortuneStatusInflight = null;
   }
 }
 
@@ -6447,7 +6489,7 @@ function createWheelMotion(el) {
   const rotate = a => `rotate(${a}deg)`;
   const start = norm(fortuneWheelRotation);
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-  const ramp = 800, speed = .54, cruise = 120000;
+  const ramp = 360, speed = .84, cruise = 120000;
   const launched = performance.now();
   let animation = null, frame = 0, brakeAt = Infinity, stopAt = Infinity, finishAngle = start;
   const linear = t => start + (t - ramp / 2) * speed;
@@ -6483,9 +6525,9 @@ function createWheelMotion(el) {
     async land(target) {
       if (reduced) return;
       const t = animation ? Number(animation.currentTime || 0) : performance.now() - launched;
-      brakeAt = Math.max(1350, t + 80);
+      brakeAt = Math.max(720, t + 75);
       const from = linear(brakeAt);
-      const distance = 540 + norm(target - from - 540);
+      const distance = 400 + norm(target - from - 400);
       finishAngle = from + distance;
       stopAt = brakeAt + 2 * distance / speed;
       if (animation) {
@@ -7735,6 +7777,13 @@ async function prepareAppImage(img) {
   }
 }
 
+function renderHomeOrderCount() {
+  const summary = document.getElementById('orders-summary-text');
+  const active = ordersCache.filter(order => matchStep(order.status) < STATUS_STEPS.length - 1).length;
+  summary.textContent = `${active} ${pluralize(active, 'активный', 'активных', 'активных')}`;
+  return summary;
+}
+
 async function loadAppData() {
   const images = new Map();
   function prepareImages(root) {
@@ -7745,11 +7794,14 @@ async function loadAppData() {
   }
   // Начинаем грузить обложки по мере готовности разделов.
   async function section(request, id) {
-    await request;
+    const result = await request;
     const root = document.getElementById(id);
     if (root) prepareImages(root);
+    return result;
   }
-  await Promise.allSettled([
+  if (!userId) return;
+  const [recResult] = await Promise.allSettled([
+    section(window.loadRecommended(), 'tab-home'),
     loadThemeConfig(),
     section(loadOrders(false), 'tab-orders'),
     loadLoyalty(),
@@ -7757,13 +7809,18 @@ async function loadAppData() {
     window.loadNewArrivals?.(true),
     loadNotifications(false),
     loadFortuneStatus({ silent: true }),
-    section(window.loadRecommended?.(), 'tab-home'),
     section(window.loadCatalog(false), 'tab-catalog'),
     section(window.loadReviews(false, { silentIfSame: true }), 'tab-reviews'),
     refreshSearchBadge()
   ]);
+  const count = recResult.value;
+  if (!ordersLoaded || !fortuneStatus || !Number.isInteger(count)) {
+    throw new Error('Не получены данные главного экрана');
+  }
+  renderFortuneEntry();
+  const summary = renderHomeOrderCount();
   await window.fortuneArtReady;
-  if (fortuneStatus) renderFortune();
+  renderFortune();
   prepareImages(document);
   const ready = [];
   for (const [img, item] of images) if (img.isConnected) ready.push(item.ready);
@@ -7771,28 +7828,38 @@ async function loadAppData() {
   await Promise.allSettled([...ready, document.fonts?.ready]);
   await window.waitForAppViewport?.();
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  const attempts = document.getElementById('fortune-entry-sub').textContent.trim();
+  const cards = document.querySelectorAll('#rec-grid .rec-card');
+  if (!attempts || attempts === '…' || !/^\d/.test(summary.textContent) ||
+      cards.length !== count || document.getElementById('rec-section').hidden !== (count === 0)) {
+    throw new Error('Карточки главного экрана не готовы');
+  }
 }
 
 let bootTask = null;
 function continueBootstrapAfterConsent() {
   if (bootTask) return bootTask;
   document.getElementById('preloader')?.classList.remove('hidden');
-  const skip = document.getElementById('boot-skip');
-  // Медленная сеть сама по себе не закрывает заставку.
-  const slow = setTimeout(() => { skip.hidden = false; }, 15000);
-  const manual = new Promise(resolve => { skip.onclick = () => resolve(); });
+  const retry = document.getElementById('boot-retry');
+  const text = document.querySelector('#preloader .preloader-text');
+  retry.onclick = () => location.reload();
+  const slow = setTimeout(() => {
+    text.textContent = 'Ждём данные от сервера…';
+    retry.hidden = false;
+  }, 15000);
   startBootstrapRequest();
   setTimeout(recordMiniAppOpen, 6000);
-  bootTask = Promise.race([loadAppData(), manual])
-    .catch(err => console.error('DollieLand: ошибка загрузки данных —', err))
-    .finally(() => {
-      clearTimeout(slow);
-      skip.hidden = true;
-      skip.onclick = null;
-      hidePreloader();
-      handleSearchDeepLink();
-      if (userId) setTimeout(() => maybeOfferFortune(), 1400);
-    });
+  bootTask = loadAppData().then(() => {
+    retry.hidden = true;
+    retry.onclick = null;
+    hidePreloader();
+    handleSearchDeepLink();
+    if (userId) setTimeout(() => maybeOfferFortune(), 1400);
+  }, error => {
+    console.error('DollieLand: ошибка загрузки данных', error);
+    text.textContent = 'Не удалось загрузить главную';
+    retry.hidden = false;
+  }).finally(() => clearTimeout(slow));
   return bootTask;
 }
 
@@ -7819,8 +7886,14 @@ async function bootstrap() {
     }
   } catch (err) {
     console.error('DollieLand: ошибка запуска приложения —', err);
-    hidePreloader();
-    if (userId && !consentAccepted) showConsentGate(true);
+    if (userId && !consentAccepted) {
+      showConsentGate(true);
+      hidePreloader();
+    } else {
+      const retry = document.getElementById('boot-retry');
+      retry.hidden = false;
+      retry.onclick = () => location.reload();
+    }
   }
 }
 
@@ -8320,7 +8393,7 @@ window.addEventListener('unhandledrejection', (e) => {
       <div class="attached-result">
         <div class="attached-icon"><svg class="icon"><use href="#icon-check"/></svg></div>
         <h3>${hasBonus ? 'Вам начислены бонусы!' : (res.already_attached ? 'Этот заказ уже у вас' : 'Готово!')}</h3>
-        <div class="attached-order">${escapeHtml(order.title || 'Заказ')} · №${escapeHtml(String(order.id || ''))}<br>Статус: ${escapeHtml(order.status || 'не определён')}</div>
+        <div class="attached-order">${escapeHtml(order.title || 'Заказ')} · №${escapeHtml(String(order.id || ''))}<br>Статус: ${escapeHtml(STATUS_STEPS[matchStep(order.status)].label)}</div>
         ${hasBonus ? `<div class="attached-bonus-title">За этот заказ</div><div class="attached-bonus-list">${bonusItems.join('')}</div>` : ''}
         ${!res.already_attached ? `<p class="attached-note">Уведомления о статусе заказа будут приходить в чат с ботом.</p>` : ''}
         ${buttons.join('')}
@@ -9358,28 +9431,6 @@ window.addEventListener('unhandledrejection', (e) => {
 <script id="dl-orders-ref-js">
 (function () {
   /* ---------- 1. Статусы ---------- */
-  const ALIAS = {
-    'Продавец подготовил посылку': 'Магазин отправил товар на склад в США',
-    'Подготовлен к отправке': 'Магазин отправил товар на склад в США',
-    'Отправлен продавцом': 'Магазин отправил товар на склад в США',
-    'Прибыл на склад в США': 'Магазин отправил товар на склад в США',
-    'Требуется оплата веса': 'Магазин отправил товар на склад в США',
-    'Вес оплачен': 'Магазин отправил товар на склад в США',
-    'Обработка на складе в США': 'Магазин отправил товар на склад в США',
-    'Отправлена из США': 'Отправлен из США',
-    'Прибыла в Россию': 'В пути в Россию',
-    'Таможня РФ': 'Таможенное оформление',
-    'Таможня выпустила отправление': 'Таможенное оформление',
-    'Распределительный центр': 'Таможенное оформление',
-    'Прибыла в Москву': 'Таможенное оформление',
-    'Передано посреднику': 'Посылка прибыла на наш склад в Москве',
-    'Передан в доставку по России': 'Посылка прибыла на наш склад в Москве',
-    'Отправлено посредником': 'На пути клиенту',
-    'В пути к клиенту': 'На пути клиенту',
-    'Доставлено клиенту': 'Доставлено'
-  };
-  const baseMatch = window.matchStep;
-  window.matchStep = s => baseMatch(ALIAS[(s || '').trim()] || s);
   const hs = HELP_DATA.find(h => h.id === 'statuses');
   if (hs && document.getElementById('help-list')) renderHelpList();
 
@@ -9523,7 +9574,7 @@ window.addEventListener('unhandledrejection', (e) => {
       <div class="op-dot">${i < step || st === 'done' ? '<svg class="icon"><use href="#icon-check"/></svg>' : ''}</div>
       <div><div class="op-lbl">${escapeHtml(s.label)}</div>${i === 0 && o.created_date ? `<div class="op-date">${escapeHtml(o.created_date)}</div>` : ''}</div></div>`).join('');
     page.dataset.orderId = String(o.id);
-    const sub = escapeHtml(o.status || STATUS_STEPS[step].label);
+    const sub = escapeHtml(STATUS_STEPS[step].label);
     const layout = document.createElement('template');
     layout.innerHTML = `<div class="op-wrap">
       <div class="op-top"><button type="button" class="op-back" onclick="closeOrderPage()"><svg class="icon"><use href="#icon-chevron-left"/></svg>Мои заказы</button><button type="button" onclick="openSheet('contact')" aria-label="Ещё" style="font-size:26px;letter-spacing:2px;color:var(--pink-accent);font-weight:800">•••</button></div>
@@ -12190,19 +12241,14 @@ window.addEventListener('unhandledrejection', (e) => {
       const el = document.getElementById('fortune-entry-sub');
       const st = typeof fortuneStatus !== 'undefined' ? fortuneStatus : null;
       const n = Number(st?.available_attempts || 0);
-      if (el && st?.enabled && n > 0) el.textContent = `${n} ${pluralize(n, 'попытка', 'попытки', 'попыток')}`;
+      if (el && st?.enabled) el.textContent = `${n} ${pluralize(n, 'попытка', 'попытки', 'попыток')}`;
     };
   }
   const rol = window.renderOrdersList;
   if (typeof rol === 'function') {
     window.renderOrdersList = function () {
       rol.apply(this, arguments);
-      const el = document.getElementById('orders-summary-text');
-      if (!el) return;
-      const cache = typeof ordersCache !== 'undefined' ? ordersCache : [];
-      if (!cache.length) { el.textContent = 'Нет заказов'; return; }
-      const a = cache.filter(o => matchStep(o.status) < STATUS_STEPS.length - 1).length;
-      el.textContent = a ? `${a} ${pluralize(a, 'активный', 'активных', 'активных')}` : 'Все получены';
+      renderHomeOrderCount();
     };
   }
 
@@ -12250,6 +12296,7 @@ window.addEventListener('unhandledrejection', (e) => {
       if (grid && section) {
         renderMediaCards(grid, recItems.map(recCard).join(''));
         section.hidden = !recItems.length;
+        return recItems.length;
       }
     } catch (_) {}
   };
