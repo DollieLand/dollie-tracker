@@ -2054,7 +2054,7 @@ try {
   <small class="build-number">DollieLand · v8</small>
 </div>
 
-<div id="dl-build" style="position:fixed;left:6px;bottom:4px;z-index:99999;font:10px monospace;color:#999;pointer-events:none">build 1219-4</div>
+<div id="dl-build" style="position:fixed;left:6px;bottom:4px;z-index:99999;font:10px monospace;color:#999;pointer-events:none">build 1219-5</div>
 <div class="consent-gate" id="consent-gate" role="dialog" aria-modal="true" aria-label="Согласие с условиями использования">
   <div class="consent-card">
     <div class="consent-icon"><svg class="icon"><use href="#icon-shield"/></svg></div>
@@ -7991,6 +7991,10 @@ window.addEventListener('unhandledrejection', (e) => {
   /* ---------- Части колеса ---------- */
   .fw-bulb.even { fill: var(--fw-bulb-a); }
   .fw-bulb.odd  { fill: var(--fw-bulb-b); }
+  @keyframes fw-bulb-twinkle { 0%,100% { opacity: 1; } 50% { opacity: .3; } }
+  #tab-fortune.active .fw:not(.spinning) .fw-bulb.even { animation: fw-bulb-twinkle 1.4s ease-in-out infinite; }
+  #tab-fortune.active .fw:not(.spinning) .fw-bulb.odd { animation: fw-bulb-twinkle 1.4s ease-in-out .7s infinite; }
+  @media (prefers-reduced-motion: reduce) { .fw-bulb.even, .fw-bulb.odd { animation: none !important; } }
   .fw-inner { fill: var(--fw-inner); }
   .fw-spoke { stroke: var(--fw-spoke); stroke-width: 3; }
   .fw-edge  { fill: none; stroke: var(--fw-edge); stroke-width: 2.5; }
