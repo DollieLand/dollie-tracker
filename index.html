@@ -2054,6 +2054,7 @@ try {
   <small class="build-number">DollieLand · v8</small>
 </div>
 
+<div id="dl-build" style="position:fixed;left:6px;bottom:4px;z-index:99999;font:10px monospace;color:#999;pointer-events:none">build 1219-4</div>
 <div class="consent-gate" id="consent-gate" role="dialog" aria-modal="true" aria-label="Согласие с условиями использования">
   <div class="consent-card">
     <div class="consent-icon"><svg class="icon"><use href="#icon-shield"/></svg></div>
@@ -3249,7 +3250,7 @@ function setConsentLinks(offerUrl, termsUrl, privacyUrl) {
 async function checkConsent() {
   if (!userId) return true;
   try {
-    const data = await apiFetch('/api/me/consent', {}, {timeoutMs: 6500, retries: 0});
+    const data = await apiFetch('/api/me/consent', {}, {timeoutMs: 3500, retries: 0});
     if (!data?.ok || typeof data.accepted !== 'boolean') throw new Error('consent');
     setConsentLinks(data.offer_url, data.terms_url, data.privacy_url);
     consentAccepted = data.accepted;
@@ -7791,18 +7792,20 @@ async function loadAppData() {
     return result;
   }
   if (!userId) return;
-  const [recResult] = await Promise.allSettled([
-    section(window.loadRecommended(), 'tab-home'),
-    loadThemeConfig(),
-    section(loadOrders(false), 'tab-orders'),
+  [
     loadLoyalty(),
     section(loadBanners(), 'tab-home'),
     window.loadNewArrivals?.(true),
     loadNotifications(false),
-    loadFortuneStatus({ silent: true }),
     section(window.loadCatalog(false), 'tab-catalog'),
     section(window.loadReviews(false, { silentIfSame: true }), 'tab-reviews'),
     refreshSearchBadge()
+  ].forEach(p => Promise.resolve(p).catch(() => {}));
+  const [recResult] = await Promise.allSettled([
+    section(window.loadRecommended(), 'tab-home'),
+    loadThemeConfig(),
+    section(loadOrders(false), 'tab-orders'),
+    loadFortuneStatus({ silent: true })
   ]);
   const count = recResult.value;
   if (!ordersLoaded || !fortuneStatus || !Number.isInteger(count)) {
@@ -7810,14 +7813,14 @@ async function loadAppData() {
   }
   renderFortuneEntry();
   const summary = renderHomeOrderCount();
-  await window.fortuneArtReady;
+  await Promise.race([window.fortuneArtReady, new Promise(r => setTimeout(r, 1200))]);
   renderFortune();
   prepareImages(document);
   const ready = [];
   for (const [img, item] of images) if (img.isConnected) ready.push(item.ready);
   images.clear();
-  await Promise.allSettled([...ready, document.fonts?.ready]);
-  await window.waitForAppViewport?.();
+  await Promise.race([Promise.allSettled([...ready, document.fonts?.ready]), new Promise(r => setTimeout(r, 1500))]);
+  await Promise.race([Promise.resolve(window.waitForAppViewport?.()), new Promise(r => setTimeout(r, 800))]);
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   const attempts = document.getElementById('fortune-entry-sub').textContent.trim();
   const cards = document.querySelectorAll('#rec-grid .rec-card');
@@ -7849,7 +7852,9 @@ function continueBootstrapAfterConsent() {
   }, error => {
     console.error('DollieLand: ошибка загрузки данных', error);
     text.textContent = 'Не удалось загрузить главную';
-    retry.hidden = false;
+    retry.hidden = true;
+    hidePreloader();
+    try { showToast('Часть данных не загрузилась. Потяните вниз, чтобы обновить.'); } catch (_) {}
   }).finally(() => clearTimeout(slow));
   return bootTask;
 }
@@ -7868,6 +7873,7 @@ async function bootstrap() {
         localStorage.removeItem('dl_consent_ok_' + userId);
       } catch (_) {}
     }
+    startBootstrapRequest();
     const accepted = await checkConsent();
     if (accepted) {
       await continueBootstrapAfterConsent();
