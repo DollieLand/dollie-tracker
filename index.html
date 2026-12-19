@@ -2051,7 +2051,7 @@ try {
   </div>
   <div class="preloader-text">Открываем DollieLand…</div>
   <button type="button" id="boot-retry" hidden>Попробовать снова</button>
-  <small class="build-number">DollieLand · v9.3</small>
+  <small class="build-number">DollieLand · v9.4</small>
 </div>
 
 <div class="consent-gate" id="consent-gate" role="dialog" aria-modal="true" aria-label="Согласие с условиями использования">
@@ -12547,7 +12547,8 @@ window.addEventListener('unhandledrejection', (e) => {
 .dl-count[hidden],#dl-chat[hidden]{display:none!important}.icon-btn .dl-count{position:absolute;right:-3px;top:-3px}
 #dl-chat{position:fixed;inset:0;width:100%;height:100%;z-index:2147483500;overflow:hidden;background:#fff8fb;overscroll-behavior:none;isolation:isolate}
 html.dl-chatting,html.dl-chatting body{height:100%!important;min-height:0!important;overflow:hidden!important;overscroll-behavior:none;scroll-padding:0!important;scroll-behavior:auto!important;overflow-anchor:none;background:#fff8fb!important}
-html.dl-chatting body{position:fixed;inset:0;width:100%}
+html.dl-chatting body{position:relative;width:100%;margin:0!important}
+html.dl-chatting #dl-chat{position:absolute;inset:0;transform:translateZ(0)}
 html.dl-chatting body>:not(#dl-chat){visibility:hidden!important;pointer-events:none!important}
 html.dl-chatting .app,html.dl-chatting #theme-decorations,html.dl-chatting .bottom-nav,html.dl-chatting #order-page{opacity:0!important;pointer-events:none!important}
 html.dl-chatting .app *,html.dl-chatting #theme-decorations *{animation-play-state:paused!important}
@@ -12771,6 +12772,72 @@ button:disabled{opacity:.55;cursor:default}.primary{flex-shrink:0}.voicebox{back
 .phone .dl-mark{stroke:none}
 @media (hover:none){.phone .topic-btn:not(:active),.phone .pick:not(:active){filter:none}.phone .sheet .pick:not(:active){background:transparent}}
 
+
+/* The header and background stay still as the keyboard moves the conversation. */
+.phone{overflow:visible;background:#fbeef4}
+.phone .head{position:relative;z-index:2;flex-shrink:0;padding-bottom:10px;padding-top:calc(8px + var(--chat-top,var(--safe-t,0px)))}
+.phone .head .avatar{width:42px;height:42px}
+.phone .head b{font-size:15px;line-height:19px}
+.phone #online{min-height:16px;margin-top:1px;line-height:16px}
+.phone .rail{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
+.phone .thread,.phone.small .thread{gap:7px;padding:10px 9px}
+.phone .thread.chat-bg{background:transparent}
+.phone .flow{gap:7px}
+.phone .flow .bubble{font-size:16px;line-height:1.32;padding:8px 12px 7px;letter-spacing:-.12px;box-shadow:0 1px 2px #87314e09}
+.phone .flow .bubble.out{background:#fbd0e1}
+.phone .bubble.out+.bubble.out,.phone .bubble:not(.out)+.bubble:not(.out){margin-top:-3px}
+.phone .bubble.out+.bubble.out{border-top-right-radius:10px}
+.phone .bubble:not(.out)+.bubble:not(.out){border-top-left-radius:10px}
+.phone .flow .meta{font-size:11px;letter-spacing:0;margin-left:9px}
+.phone .reply small{font-size:12px}
+.phone .reply .thumb img{opacity:0}
+.phone .reply .thumb img.loaded{opacity:1}
+.phone .today{padding:4px 11px;background:#fffcfdd9;margin:6px 0}
+.phone .composer,.phone.small .composer,.phone.typing .composer{
+ gap:7px;padding:7px 9px calc(7px + var(--safe-b,0px));border:0;background:#fff8fb
+}
+.phone .composer .field{height:43px;box-shadow:0 1px 4px #a5436e09}
+.phone .composer .field:focus-within{box-shadow:0 1px 4px #a5436e09;border-color:#f2dfe8}
+.phone .composer .field #msg{letter-spacing:-.15px}
+.phone .composer>button:first-child{width:32px;height:43px;flex-shrink:0}
+.phone .composer .mic{background:transparent;color:#a9778d}
+.phone .composer .mic:after{content:'';position:absolute;inset:1px;border-radius:50%;background:linear-gradient(145deg,#f36e9f,#dc427b);transform:scale(.58);opacity:0}
+.phone .composer .mic>svg:first-child{height:26px;width:26px}
+.phone .composer .mic>svg:last-child,.phone .composer.recording .mic{color:white}
+.phone .composer .mic.send:after,.phone .composer.recording .mic:after{transform:scale(1);opacity:1}
+.phone .composer .mic.send>svg:last-child{transform:translate(-1px,1px)}
+.phone .composer .mic.send:active{transform:scale(.9)}
+.phone .composer .capture,.phone .composer .voice-bin{top:7px}
+.phone .composer .mic:disabled{opacity:.55}
+.phone .loading{display:grid;align-content:end;justify-items:end;gap:12px;flex:1;width:100%;padding-bottom:4px}
+.phone .loading i{display:block;width:53%;height:39px;border-radius:20px 20px 5px 20px;background:#f6dce7}
+.phone .loading i:first-child{width:41%}
+.phone .loading i:nth-child(2){width:66%;height:56px;justify-self:start;background:#fffbfd;border-radius:20px 20px 20px 5px}
+@media(prefers-reduced-motion:no-preference){
+ .phone .loading{animation:dl-appear .2s .18s ease-out backwards}
+ .phone .reply .thumb img{transition:opacity .16s ease-out}
+ .phone .composer .mic:after{transition:transform .23s cubic-bezier(.17,.79,.24,1),opacity .16s}
+ .phone .composer .mic>svg{transition:opacity .15s,transform .24s cubic-bezier(.17,.79,.24,1)}
+ .phone .composer .mic.send>svg:first-child{transform:scale(.55) rotate(-17deg)}
+}
+@media(prefers-reduced-motion:reduce){
+ .phone *,.phone *:before,.phone *:after{animation:none!important;transition:none!important}
+}
+
+.phone .stack{width:100%;margin-top:auto;overflow:clip;overflow-clip-margin:3px}
+.phone .stack:has(.flow:empty){display:none}
+.phone .flow{overflow:visible}
+.phone .stack:empty{display:none}
+.phone .rail:has(.welcome) .thread{padding:9px 12px}
+.phone .sheetdim{overflow:hidden}
+.phone .thread .empty{max-width:100%}
+.phone .composer.recording:not(.preview) .mic:after{display:none}
+
+.phone .composer.recording.held .mic{background:#e14980}
+.phone .composer.recording.locked .mic{color:#dc3d71;background:#ffdeeb}
+.phone .composer .mic>svg{z-index:1}
+:host,.phone.chat-bg{background-color:#fbeef4;background-image:radial-gradient(#fff9fc 1px, transparent 1.5px);background-size:20px 20px}
+
 </style></template><script>
 (()=>{
 'use strict';
@@ -12800,7 +12867,7 @@ function pic(url,cl='thumb'){
  return `<span class="${cl}">${image}</span>`
 }
 root.addEventListener('load',e=>{
- if(e.target.matches?.('img.clipimg'))e.target.classList.add('loaded')
+ if(e.target.matches?.('img.clipimg,.reply .thumb img'))e.target.classList.add('loaded')
 },true);
 root.addEventListener('error',e=>{
  const img=e.target;
@@ -12870,7 +12937,7 @@ function showBadge(n){
 function layout(){
  root.replaceChildren(document.getElementById('dl-chat-style').content.cloneNode(true));
  const a=document.createElement('article');root.append(a);
- if(!staff){a.className='phone';return}
+ if(!staff){a.className='phone chat-bg';return}
  a.className='admin';a.innerHTML=`<header><a href="/" class="brand">DollieLand<sup>✦</sup></a><div class="row"><b>Сообщения</b><span id="sum"></span></div><div class="grow"></div><div class="owner row"><span class="avatar">${logo}</span><strong>Дарья</strong></div><a href="/">В панель</a></header>
  <div class="workspace"><aside class="aside dialogs"><div class="field">${I('search')}<input id="filter" placeholder="Поиск по диалогам"></div>
  ${btn('new',I('pencil')+' Написать клиенту','new')}
@@ -12931,7 +12998,7 @@ function back(){
   if(state.sending){toast('Сообщение отправляется…');return true}
   if(!confirm('Есть неотправленные сообщения. Закрыть чат и удалить их?'))return true
  }
- root.activeElement?.blur();dispose();root.replaceChildren();host.hidden=true;unfreezePage();syncBackButton();return true
+ rememberPage(state);root.activeElement?.blur();dispose();root.replaceChildren();host.hidden=true;unfreezePage();syncBackButton();return true
 }
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const ease='cubic-bezier(.18,.8,.26,1)';
@@ -12944,6 +13011,8 @@ const iosTouch=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform
 function freezePage(){
  if(savedPage)return;
  const page=document.documentElement;
+ const top=getComputedStyle(page).getPropertyValue('--safe-t').trim();
+ if(top&&/^\d+(\.\d+)?px$/.test(top))host.style.setProperty('--chat-top',top);
  savedPage={x:scrollX,y:scrollY,body:document.body.scrollTop,previous:document.activeElement};
  page.classList.add('dl-chatting');
  if(scrollX||scrollY)window.scrollTo({top:0,left:0,behavior:'instant'});
@@ -12953,7 +13022,7 @@ function unfreezePage(){
  const p=savedPage;savedPage=null;
  cancelAnimationFrame(fitFrame);fitFrame=0;
  settleTimers.forEach(clearTimeout);settleTimers=[];
- host.style.removeProperty('--visible-chat');host.style.removeProperty('--list-max');
+ host.style.removeProperty('--chat-top');host.style.removeProperty('--visible-chat');host.style.removeProperty('--list-max');
  document.documentElement.classList.remove('dl-chatting');
  if(p.previous?.isConnected&&p.previous.matches('button,a'))p.previous.focus({preventScroll:true});
  document.body.scrollTop=p.body;
@@ -12970,18 +13039,35 @@ function updateChatSize(){
  const reported=vv&&vv.scale<=1.02&&vv.height>100?vv.height:full;
  const h=Math.round(Math.min(full,reported));
  const width=Math.round(vv?.width||innerWidth);
- if(state.layoutWidth!==width){state.layoutWidth=width;state.restHeight=full}
+ const sameWidth=state.layoutWidth===width;
+ if(!sameWidth){state.layoutWidth=width;state.restHeight=full}
  state.restHeight=Math.max(state.restHeight,full);
  const typing=state.restHeight-h>92;
  const key=[h,width,typing].join('|');
  if(state.layoutKey===key)return;
  state.layoutKey=key;
+ const oldH=state.height;state.height=h;
+ const rail=Q('.rail'),shift=oldH-h;
+ // When WebKit reports just one large resize, bridge the missing frames.
+ // Continuous visualViewport events already contain the keyboard animation.
+ const changedMode=phone.classList.contains('typing')!==typing;
+ const moving=rail&&state.railMove?.playState==='running';
+ const dock=Q('.composer');
+ const oldTop=dock&&iosTouch&&!reduced.matches?dock.getBoundingClientRect().top:null;
+ state.railMove?.cancel();
  host.style.setProperty('--visible-chat',h+'px');
  host.style.setProperty('--list-max',Math.max(65,h-228)+'px');
  phone.classList.toggle('typing',typing);
  phone.classList.toggle('small',h<560||(typing&&h<740));
  phone.classList.toggle('tiny',h<433);
- if(state.bottom&&(state.last||state.pending.size))end()
+ if(state.bottom&&(state.last||state.pending.size))end();
+ if(rail&&sameWidth&&oldTop!=null&&!Q('.sheetdim')&&!state.rec&&state.bottom&&
+    (Math.abs(shift)>85||moving||changedMode)){
+   const from=oldTop-dock.getBoundingClientRect().top;
+   if(Math.abs(from)<=1)return;
+   state.railMove=motion(rail,[{transform:'translate3d(0,'+from+'px,0)'},{transform:'translate3d(0,0,0)'}],
+    moving?105:185,'cubic-bezier(.16,.66,.29,1)')
+ }
 }
 function fit(){
  if(host.hidden||fitFrame)return;
@@ -12996,8 +13082,10 @@ function focusField(el){
  if(!el||host.hidden)return;
  // Give WebKit no reason to pan the page to centre the bottom input.
  if(iosTouch&&root.activeElement!==el){
+  const rect=el.getBoundingClientRect();
   el.style.opacity='0';
-  requestAnimationFrame(()=>el.style.removeProperty('opacity'))
+  el.style.transform='translateY('+Math.min(0,Math.round(innerHeight*.28-rect.top))+'px)';
+  requestAnimationFrame(()=>{el.style.removeProperty('transform');el.style.removeProperty('opacity')})
  }
  el.focus({preventScroll:true});
  settleViewport()
@@ -13008,6 +13096,7 @@ root.addEventListener('pointerdown',e=>{
  clearTimeout(toastTimer);Q('.toast')?.remove();
  if(!iosTouch||e.pointerType!=='touch'||!e.target.matches('input,textarea')||
      root.activeElement===e.target||state?.rec)return;
+ if(e.target.id==='msg'&&!e.target.value)e.preventDefault();
  focusField(e.target)
 },{capture:true});
 function keepPageStill(){
@@ -13049,38 +13138,39 @@ function trackBottom(s){
    s.resize.observe(t)
  }
 }
-function enter(el,mine){
- animate(el,[
-  {transform:'translate3d('+(mine?'5px':'-4px')+',16px,0) scale(.91)',opacity:.08},
-  {transform:'translate3d(0,0,0) scale(1)',opacity:1}
- ],215)
-}
-// При смене высоты сообщения сдвигаются в одном кадре. Переписка не пересоздаётся.
+// One animation for the whole column. Rebase at the current visual position on rapid sends.
 function beforeAppend(s){
- const f=Q('.flow');
- if(!s.ready||!s.bottom||reduced.matches||!f?.lastElementChild)return null;
- const anchor=f.lastElementChild;
+ const f=Q('.flow'),anchor=f?.lastElementChild;
+ if(!s.ready||!s.bottom||reduced.matches||!anchor)return null;
  return {anchor,top:anchor.getBoundingClientRect().top}
 }
-function settle(s,old,added){
- const t=Q('.thread');
- if(!s.bottom&&s.ready){if(added.length)Q('.down-btn')?.classList.add('unread');return}
- end();
- if(!s.ready||reduced.matches)return;
- if(old?.anchor.isConnected){
-  const delta=old.top-old.anchor.getBoundingClientRect().top;
-  if(delta>.5&&delta<t.clientHeight){
-   const cutoff=t.getBoundingClientRect().top-delta-32;
-   const shift=[];
-   for(let el=old.anchor;el&&el.getBoundingClientRect().bottom>=cutoff;el=el.previousElementSibling)shift.push(el);
-   for(const el of shift){
-    el._move?.cancel();
-    el._move=animate(el,[{transform:'translate3d(0,'+delta+'px,0)'},{transform:'none'}],230)
-   }
-  }
- }
- for(const el of added)enter(el,el.classList.contains('out'))
+function motion(el,frames,duration,easing='cubic-bezier(.22,.68,.26,1)'){
+ if(!el?.animate||reduced.matches||document.hidden)return;
+ return el.animate(frames,{duration,easing})
 }
+function settle(s,old,added){
+ const t=Q('.thread'),f=Q('.flow');
+ if(!s.bottom&&s.ready){if(added.length)Q('.down-btn')?.classList.add('unread');return}
+ f._slide?.cancel();
+ end();
+ if(!s.ready||reduced.matches||!added.length)return;
+ const dy=old?.anchor.isConnected?old.top-old.anchor.getBoundingClientRect().top:0;
+ const shift=Math.min(Math.max(0,dy),t.clientHeight*.65,156);
+ const duration=shift>85?335:295;
+ if(shift>.5){
+   f._slide=motion(f,[{transform:'translate3d(0,'+shift+'px,0)'},{transform:'translate3d(0,0,0)'}],duration);
+ }
+ for(const el of added.slice(-5)){
+  const mine=el.classList.contains('out');
+  const dx=mine?-7:4, y=shift>12?0:20;
+  motion(el,[
+    {transform:'translate3d('+dx+'px,'+y+'px,0) scale(.93)',opacity:0},
+    {opacity:.88,offset:.67},
+    {transform:'translate3d(0,0,0) scale(1)',opacity:1}
+  ],duration,'cubic-bezier(.21,.57,.28,1)')
+ }
+}
+
 function dateChip(ts){
  const date=day(ts);
  return `<div class="today">${date===day(Date.now()/1000)?'Сегодня':date}</div>`
@@ -13157,14 +13247,17 @@ function select(uid,oid){
  if(state?.pending.size){toast('Проверьте отправку сообщений');return}
  if(staff&&state?.user&&Q('.client textarea')?.value!==state.user.note&&!confirm('Заметка не сохранена. Перейти без сохранения?'))return;
  dispose();
- const s=state={uid,orders:[],urls:new Map(),messages:new Map(),pending:new Map(),confirmed:new Map(),abort:new AbortController(),oid:oid||'',bottom:true,last:0,read:0};
+ const s=state={uid,auth:staff?null:sessionKey(),orders:[],urls:new Map(),messages:new Map(),pending:new Map(),confirmed:new Map(),abort:new AbortController(),oid:oid||'',bottom:true,last:0,read:0};
  if(staff){Q('.admin').classList.add('selected');Q('.admin').classList.remove('showcard');Q('.client').innerHTML='';drawList()}
  else{
    freezePage();host.hidden=false;layout();updateChatSize();syncBackButton()
  }
  const area=Q(staff?'.center':'.phone');
- area.innerHTML=`<div class="head">${btn('back',I('left'),staff?'mobile':'','','Назад')}<span class="avatar">${staff?'':logo}</span><div class="grow"><b>${staff?'Загрузка…':'Поддержка DollieLand'}</b><div class="offline" id="online"></div></div>${staff?btn('info',I('user'),'mobile','','Клиент')+btn('archive','В архив','archive'):btn('topics',I('more'),'','','Быстрые обращения')}</div>
- <div class="thread chat-bg" role="log"><div class="empty">Загружаем переписку…</div></div>`;
+ area.innerHTML=`<div class="head">${btn('back',I('left'),staff?'mobile':'','','Назад')}<span class="avatar">${staff?'':logo}</span><div class="grow"><b>${staff?'Загрузка…':'Поддержка DollieLand'}</b><div class="offline" id="online">Ответим в этом чате</div></div>${staff?btn('info',I('user'),'mobile','','Клиент')+btn('archive','В архив','archive'):btn('topics',I('more'),'','','Быстрые обращения')}</div>
+ <div class="rail"><div class="thread chat-bg" role="log" aria-busy="true"><div class="loading" role="status" aria-label="Загружаем переписку"><i></i><i></i><i></i></div></div>${composer()}</div>`;
+ Q('.mic').disabled=true;
+ Q('[data-a="attach"]').disabled=true;
+ motion(area,[{opacity:.42,transform:'translate3d(36px,0,0)'},{opacity:1,transform:'translate3d(0,0,0)'}],255);
  safe(()=>sync(s))
 }
 function summary(o){
@@ -13191,34 +13284,70 @@ async function blob(s,id){
  return s.urls.get(+id)
 }
 
-// Load only the first page in memory after login, never mark read until the chat is visible.
+// A single page in memory, scoped to the current signed-in session. No read receipts during preload.
 let preview=null,preloadTimer=0;
+function sessionKey(){
+ const h=sessionHeaders();
+ return h.Authorization||h.authorization||''
+}
+function validPage(d){
+ return Array.isArray(d?.items)&&Array.isArray(d.orders)
+}
+function preloadThumbs(data){
+ const urls=new Set();
+ for(const row of data.items.slice(-8)){
+   const photo=row.order?.photo;
+   if(!photo)continue;
+   const source=assetUrl(photo);
+   urls.add(window.dlThumbUrl?.(source,160)||source)
+ }
+ for(const src of [...urls].slice(-3)){
+   const img=new Image();img.decoding='async';img.fetchPriority='low';img.src=src;
+   img.decode?.().catch(()=>{})
+ }
+}
 function warmThread(){
- if(state||background||document.hidden||navigator.connection?.saveData||!consentAccepted)return;
- const ctrl=new AbortController();
- const job=preview={abort:ctrl,at:Date.now(),uid:String(userId)};
- job.task=api('thread?after=0',null,job).catch(()=>null);
- preloadTimer=setTimeout(()=>{if(preview===job)clearWarm()},15000)
+ if(staff||state||background||document.hidden||navigator.connection?.saveData||!consentAccepted||!userId)return;
+ const uid=String(userId),auth=sessionKey();
+ if(preview?.uid===uid&&preview.auth===auth&&Date.now()-preview.at<20000)return;
+ clearWarm();
+ const job=preview={abort:new AbortController(),at:Date.now(),uid,auth};
+ job.task=api('thread?after=0',null,job).then(data=>{
+   if(preview===job&&validPage(data))preloadThumbs(data);
+   return data
+ }).catch(()=>{if(preview===job)clearWarm();return null});
+ preloadTimer=setTimeout(()=>{if(preview===job)clearWarm()},60000)
 }
 function clearWarm(){
  clearTimeout(preloadTimer);
  preview?.abort.abort();preview=null
 }
+function rememberPage(s){
+ if(!s?.ready||staff||s.confirmed.size||s.pending.size||s.oid||document.hidden||
+    s.uid!==String(userId)||s.auth!==sessionKey()||Date.now()-s.loadedAt>45000)return;
+ clearWarm();
+ const items=[...s.messages.values()].sort((a,b)=>a.id-b.id).slice(-40);
+ const data={items,more:!!Q('.earlier')||s.messages.size>items.length,orders:s.orders,online:s.online,seen:s.seen};
+ const job=preview={abort:new AbortController(),uid:s.uid,auth:s.auth,at:Date.now(),task:Promise.resolve(data)};
+ preloadTimer=setTimeout(()=>{if(preview===job)clearWarm()},15000)
+}
 async function firstPage(s){
- if(preview&&preview.uid===s.uid&&Date.now()-preview.at<15000){
+ if(preview&&preview.uid===s.uid&&preview.auth===s.auth&&Date.now()-preview.at<60000){
   const job=preview;preview=null;clearTimeout(preloadTimer);
   const cancel=()=>job.abort.abort();
   s.abort.signal.addEventListener('abort',cancel,{once:true});
   const data=await job.task;
   s.abort.signal.removeEventListener('abort',cancel);
   if(s!==state)throw new DOMException('Закрыто','AbortError');
-  if(Array.isArray(data?.items)&&Array.isArray(data?.orders)){
+  if(validPage(data)&&s.auth===sessionKey()){
    s.again=true;
    return data
   }
  }
  clearWarm();
- return api('thread?after=0',null,s)
+ const d=await api('thread?after=0',null,s);
+ if(!validPage(d))throw new Error('Не удалось получить переписку');
+ return d
 }
 
 async function sync(s){
@@ -13234,9 +13363,11 @@ async function sync(s){
     Q('.head .avatar').outerHTML=avatar(s.user);Q('.head b').textContent=s.user.name;
     Q('.archive').textContent=s.user.archived?'Вернуть':'В архив';sidebar(s)
    }
-   t.innerHTML=staff?`<div class="empty"><div class="avatar">${logo}</div>Начните диалог с клиентом</div>`:welcome();
-   t.insertAdjacentHTML('beforeend','<div class="flow"></div>');
-   t.insertAdjacentHTML('afterend',composer());
+   s.loadedAt=Date.now();
+   t.innerHTML=(d.items.length?'':welcome())+'<div class="stack"><div class="flow"></div></div>';
+   t.setAttribute('aria-busy','false');
+   Q('.mic').disabled=false;
+   Q('[data-a="attach"]').disabled=false;
    trackBottom(s);
    if(s.oid&&!s.orders.some(o=>o.id===s.oid))s.oid='';
    controls()
@@ -13245,7 +13376,9 @@ async function sync(s){
   if(Q('#online').textContent!==presence)Q('#online').textContent=presence;
   if(Q('#online').className!==(d.online?'online-text':'offline'))Q('#online').className=d.online?'online-text':'offline';
   Q('.head .avatar').classList.toggle('online',d.online);
+  const initial=!s.ready;s.online=d.online;
   batch(s,d);s.ready=true;
+  if(initial)motion(Q('.welcome',t)||Q('.stack',t),[{opacity:0,transform:'translate3d(0,13px,0)'},{opacity:1,transform:'none'}],230);
   if(!s.again&&s.bottom&&s.last&&!Q('.sheetdim')&&!document.hidden&&(!staff||!matchMedia('(max-width:999px)').matches||Q('.selected:not(.showcard)'))&&(s.read<s.last||Date.now()-s.heartbeat>30000)){
    const mid=s.last;
    await api('read',{id:mid},s);
@@ -13259,7 +13392,7 @@ async function sync(s){
   }
  }catch(e){
   if(s!==state)return;
-  if(!s.ready)Q('.thread').innerHTML=`<div class="empty">${esc(e.message)}<br>${btn('retry','Повторить','link')}</div>`;
+  if(!s.ready){Q('.thread').setAttribute('aria-busy','false');Q('.thread').innerHTML=`<div class="empty">${esc(e.message)}<br>${btn('retry','Повторить','link')}</div>`;}
   else{Q('#online').textContent='Нет связи · повторяем';Q('.head .avatar').classList.remove('online')}
  }finally{s.loading=false;if(s===state&&s.again){s.again=false;safe(()=>sync(s))}}
 }
@@ -13348,13 +13481,15 @@ async function chooseProduct(s){
 function controls(){
  const s=state;
  if(!s||!Q('#msg'))return;
+ const raw=Q('#msg').value.trim();
+ if(s.lastButton!==undefined&&!s.file&&!s.oid&&!s.topic&&!s.lastLabel&&!s.rec&&s.lastButton===!!raw)return;
  const bar=Q('.attachbar'),o=s.orders.find(o=>o.id===s.oid);
  const name=[s.topic,o?'Заказ № '+o.id:'',s.file?(s.voice?'Голосовое сообщение':s.file.name):''].filter(Boolean).join(' · ');
  if(bar.hidden!==!name)bar.hidden=!name;
  const text=Q('.grow',bar);if(text.textContent!==name)text.textContent=name;
- const send=!!(name||Q('#msg').value.trim()),button=Q('.mic');
+ const send=!!(name||raw),button=Q('.mic');
  if(!s.rec){
-  button.classList.toggle('send',send);
+  s.lastButton=send;button.classList.toggle('send',send);
   button.ariaLabel=send?'Отправить':'Голосовое сообщение'
  }
  if(s.bottom&&name&&s.last&&!bar.hidden&&s.lastLabel!==name)end();
@@ -13482,7 +13617,7 @@ function clearVoice(s,discard=false){
  v.form.classList.remove('recording','held','locked','preview');
  v.form.style.removeProperty('--dx');v.form.style.removeProperty('--dy');v.form.style.removeProperty('--fade');
 
- v.mic.classList.remove('send');controls();
+ s.lastButton=undefined;v.mic.classList.remove('send');controls();
  if(discard&&s===state){
    const bin=document.createElement('span');bin.className='voice-bin';bin.innerHTML=I('trash');
    v.form.append(bin);
@@ -13836,7 +13971,7 @@ function start(){
     if(uid&&!state&&!Q('.sheetdim'))select(uid)
    })
  }else if(params.get('support')==='1')select(String(userId));
- if(!staff&&!state)preloadTimer=setTimeout(warmThread,500);
+ if(!staff&&!state)warmThread();
  if(!staff&&!state&&Number.isInteger(window.__dlChatCount))timer=setTimeout(tick,22000);else tick();
  window.addEventListener('resize',fit);
  window.visualViewport?.addEventListener('resize',fit);
@@ -13847,10 +13982,10 @@ function start(){
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!host.hidden)back()});
  document.addEventListener('visibilitychange',()=>{
    if(document.hidden){clearWarm();clearTimeout(timer);state?.audio?.pause();if(state?.rec&&!state.rec.url)clearVoice(state);if(cleanup)closeSheet()}
-   else {settleViewport();tick()}
+   else {settleViewport();warmThread();tick()}
  });
  window.addEventListener('pagehide',()=>{background=true;clearWarm();clearTimeout(timer);state?.audio?.pause();if(state?.rec&&!state.rec.url)clearVoice(state);if(cleanup)closeSheet()});
- window.addEventListener('pageshow',()=>{if(background){background=false;settleViewport();tick()}})
+ window.addEventListener('pageshow',()=>{if(background){background=false;settleViewport();warmThread();tick()}})
 }
 if(staff)start();
 else{
