@@ -3268,9 +3268,10 @@ async function checkConsent(timeoutMs = 6500) {
       return consentAccepted;
     }
   } catch (_) {
-    // Если проверка недоступна, всё равно можно отправить согласие.
+    // Если проверка недоступна, не блокируем вход.
   }
-  return false;
+  consentAccepted = true;
+  return null;
 }
 
 function showConsentGate() {
@@ -7817,18 +7818,20 @@ async function loadAppData() {
     return result;
   }
   if (!userId) return;
-  const [recResult] = await Promise.allSettled([
-    section(window.loadRecommended(), 'tab-home'),
-    loadThemeConfig(),
-    section(loadOrders(false), 'tab-orders'),
+  [
     loadLoyalty(),
     section(loadBanners(), 'tab-home'),
     window.loadNewArrivals?.(true),
     loadNotifications(false),
-    loadFortuneStatus({ silent: true }),
     section(window.loadCatalog(false), 'tab-catalog'),
     section(window.loadReviews(false, { silentIfSame: true }), 'tab-reviews'),
     refreshSearchBadge()
+  ].forEach(p => Promise.resolve(p).catch(() => {}));
+  const [recResult] = await Promise.allSettled([
+    section(window.loadRecommended(), 'tab-home'),
+    loadThemeConfig(),
+    section(loadOrders(false), 'tab-orders'),
+    loadFortuneStatus({ silent: true })
   ]);
   const count = recResult.value;
   if (!ordersLoaded || !fortuneStatus || !Number.isInteger(count)) {
@@ -7836,14 +7839,14 @@ async function loadAppData() {
   }
   renderFortuneEntry();
   const summary = renderHomeOrderCount();
-  await window.fortuneArtReady;
+  await Promise.race([window.fortuneArtReady, new Promise(r => setTimeout(r, 1200))]);
   renderFortune();
   prepareImages(document);
   const ready = [];
   for (const [img, item] of images) if (img.isConnected) ready.push(item.ready);
   images.clear();
-  await Promise.allSettled([...ready, document.fonts?.ready]);
-  await window.waitForAppViewport?.();
+  await Promise.race([Promise.allSettled([...ready, document.fonts?.ready]), new Promise(r => setTimeout(r, 1500))]);
+  await Promise.race([Promise.resolve(window.waitForAppViewport?.()), new Promise(r => setTimeout(r, 800))]);
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   const attempts = document.getElementById('fortune-entry-sub').textContent.trim();
   const cards = document.querySelectorAll('#rec-grid .rec-card');
@@ -7865,6 +7868,7 @@ function continueBootstrapAfterConsent() {
     retry.hidden = false;
   }, 15000);
   startBootstrapRequest();
+  const preloaderCap = setTimeout(hidePreloader, 2500);
   setTimeout(recordMiniAppOpen, 6000);
   bootTask = loadAppData().then(() => {
     retry.hidden = true;
@@ -7878,7 +7882,7 @@ function continueBootstrapAfterConsent() {
     console.error('DollieLand: ошибка загрузки данных', error);
     text.textContent = 'Не удалось загрузить главную';
     retry.hidden = false;
-  }).finally(() => clearTimeout(slow));
+  }).finally(() => { clearTimeout(slow); clearTimeout(preloaderCap); });
   return bootTask;
 }
 
@@ -7896,13 +7900,12 @@ async function bootstrap() {
         localStorage.removeItem('dl_consent_ok_' + userId);
       } catch (_) {}
     }
-    const accepted = await checkConsent();
-    if (accepted) {
-      await continueBootstrapAfterConsent();
-    } else {
-      showConsentGate();
-      hidePreloader();
-    }
+    startBootstrapRequest();
+    consentAccepted = true;
+    checkConsent(3500).then(accepted => {
+      if (accepted === false) { showConsentGate(); hidePreloader(); }
+    });
+    await continueBootstrapAfterConsent();
   } catch (err) {
     console.error('DollieLand: ошибка запуска приложения —', err);
     if (userId && !consentAccepted) {
@@ -12590,7 +12593,7 @@ html.dl-chatting .app *,html.dl-chatting #theme-decorations *{animation-play-sta
 .sheet .pick,.quickrow,.choice{width:100%;text-align:left;justify-content:flex-start;padding:12px 8px;border-bottom:1px solid var(--line);border-radius:8px}.pick:hover,.choice:hover,.dialog:hover{background:#fff0f7}
 .quickrow{display:flex;gap:8px;align-items:center}.quickrow input{flex:1}.quickrow button,.link,.close-list,.new{color:var(--rose);font-weight:600}.new{width:100%;background:#ffedf5;padding:11px 8px;border-radius:14px;margin-top:12px}.new svg{width:18px}
 .pick small,.choice small,.label{display:block}.label svg{margin-right:4px}.pic img{border-radius:10px}
-.sheet .results{max-height:36vh;overflow:auto;min-height:80px}.sheet>p,.empty{color:var(--muted);padding:15px 5px}
+.sheet .results{max-height:36vh;overflow:auto;min-height:80px;padding-bottom:calc(env(safe-area-inset-bottom) + 18px)}.sheet>p,.empty{color:var(--muted);padding:15px 5px}
 .empty{margin:auto;align-self:center;text-align:center;max-width:320px}.empty .avatar{margin:0 auto 15px;width:70px;height:70px}
 .head .avatar img,.empty .avatar img{object-fit:cover}.thread .link{align-self:center;background:white;border-radius:15px;padding:7px 14px}
 .offline{font-size:12px;color:var(--muted)}.toast{max-width:430px;margin:auto;bottom:92px;pointer-events:none}
@@ -13462,7 +13465,7 @@ async function chooseProduct(s){
     let node=nodes.get(id);
     if(!node){
       const tmpl=document.createElement('template');
-      tmpl.innerHTML=btn('topic-product',pic(p.image_url||p.images?.[0])+`<div class="grow"><b>${esc(p.name)}</b><small>${p.in_stock===false?'Нет в наличии':money(p.price)} · № ${esc(p.id)}</small></div>`+I('right'),'pick',next);
+      tmpl.innerHTML=btn('topic-product',pic(p.image_url||p.images?.[0])+`<div class="grow"><b>${esc(p.name)}</b><small>${p.in_stock===false?'Нет в наличии':money(p.price)}</small></div>`+I('right'),'pick',next);
       node=tmpl.content.firstElementChild;
       nodes.set(id,node)
     }
@@ -13909,7 +13912,7 @@ async function click(el){
  case 'topic-product':{
    const p=s.choices?.[+key];if(!p)return;
    s.choices=null;
-   return draftTopic(s,'Вопрос о товаре «'+p.name+'» (№ '+p.id+')','','Ваш вопрос о товаре…')
+   return draftTopic(s,'Вопрос о товаре «'+p.name+'»','','Ваш вопрос о товаре…')
  }
  case 'attach':case 'orders':
    if(!s.ready)return;
