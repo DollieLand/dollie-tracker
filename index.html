@@ -2054,7 +2054,7 @@ try {
   <small class="build-number">DollieLand · v8</small>
 </div>
 
-<div id="dl-build" style="position:fixed;left:6px;bottom:4px;z-index:99999;font:10px monospace;color:#999;pointer-events:none">build 1219-10</div>
+<div id="dl-build" style="position:fixed;left:6px;bottom:4px;z-index:99999;font:10px monospace;color:#999;pointer-events:none">build 1219-11</div>
 <div class="consent-gate" id="consent-gate" role="dialog" aria-modal="true" aria-label="Согласие с условиями использования">
   <div class="consent-card">
     <div class="consent-icon"><svg class="icon"><use href="#icon-shield"/></svg></div>
@@ -5322,6 +5322,10 @@ function getReviewById(id, source) {
 }
 
 function buildLightboxPhotos(source, reviewId) {
+  if (source === 'product') {
+    const review = (window.__prList || []).find(r => r.id === Number(reviewId));
+    return review ? (review.photos || []).map(url => ({ url, review })) : [];
+  }
   if (source === 'catalog') return catalogLightboxPhotos();
   if (source === 'search') return (searchLightboxList || []).map(url => ({ url, review: null }));
   if (source === 'allPhotos') {
@@ -6012,6 +6016,7 @@ function catalogDetailHTML(p) {
       <div class="help-item-body">${WEIGHT_FAQ_HTML}</div>
     </div>
     <button type="button" class="btn btn-primary btn-block" style="margin-top:14px" onclick="openCatalogRequest('${pid}')">Оставить заявку</button>
+    <section class="cat-reviews" id="cat-reviews" data-pid="${pid}"></section>
   `;
 }
 
@@ -12451,6 +12456,62 @@ window.addEventListener('unhandledrejection', (e) => {
     border:0;background:rgba(255,255,255,.92);box-shadow:0 4px 14px rgba(57,44,49,.18);display:flex;align-items:center;justify-content:center;color:var(--text)}
   html[data-theme="dark"] #sheet-catalog-product .pf-close{background:var(--surface)}
   #sheet-catalog-product .pf-close svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+</style>
+
+<script id="dl-product-reviews">
+/* Отзывы под товаром: берутся из вкладки «Отзывы» по названию заказа и названию куклы (сопоставление на сервере). */
+(function () {
+  const cache = new Map();            // pid → { at, data }
+  const TTL = 2 * 60 * 1000;
+  window.__prList = [];
+
+  function cardsHTML(reviews) {
+    window.__prList = reviews.map((r, i) => ({ ...r, id: 800000000 + i, order_id: r.source === 'manual' ? '' : r.order_id }));
+    return window.__prList.map(r => {
+      let html = reviewCardHTML(r).replace(/openPhotoLightbox\('reviews'/g, "openPhotoLightbox('product'");
+      if (r.source === 'manual') html = html.replace(/<div class="review-order-meta">[\s\S]*?<\/div>/, '');
+      return html;
+    }).join('');
+  }
+
+  function render(box, data) {
+    const list = data?.reviews || [];
+    if (!list.length) { box.innerHTML = ''; box.dataset.filled = '1'; return; }
+    const avg = Number(data?.stats?.average || 0);
+    box.innerHTML = `<div class="reviews-toolbar"><div class="reviews-toolbar-title">Отзывы · ${list.length}${avg ? ' · ★ ' + avg.toFixed(1).replace('.', ',') : ''}</div></div>` + cardsHTML(list);
+    box.dataset.filled = '1';
+    try { stripAfterInsert(box); } catch (_) {}
+  }
+
+  async function fill(box) {
+    const pid = box.dataset.pid;
+    if (!pid || box.dataset.loading === '1') return;
+    const hit = cache.get(pid);
+    if (hit) render(box, hit.data);
+    if (hit && Date.now() - hit.at < TTL) return;
+    box.dataset.loading = '1';
+    try {
+      const data = await apiFetch('/api/catalog/' + encodeURIComponent(pid) + '/reviews', {}, { timeoutMs: 10000, retries: 1 });
+      if (data?.ok) {
+        cache.set(pid, { at: Date.now(), data });
+        const cur = document.getElementById('cat-reviews');
+        if (cur && cur.dataset.pid === pid) render(cur, data);
+      }
+    } catch (_) {
+    } finally { box.dataset.loading = ''; }
+  }
+
+  function check() {
+    const box = document.getElementById('cat-reviews');
+    if (box && box.dataset.filled !== '1') fill(box);
+  }
+  const host = document.getElementById('sheet-catalog-product-content');
+  if (host) new MutationObserver(check).observe(host, { childList: true, subtree: false });
+})();
+</script>
+<style>
+  .cat-reviews{margin-top:22px}
+  .cat-reviews:empty{display:none}
 </style>
 </body>
 </html>
