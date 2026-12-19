@@ -2059,7 +2059,7 @@ try {
     <div class="consent-icon"><svg class="icon"><use href="#icon-shield"/></svg></div>
     <section id="consent-retry" hidden>
       <h2>Не удалось проверить условия</h2>
-      <p class="consent-text" role="status">Проверьте соединение. Если сессия истекла, откройте приложение заново.</p>
+      <p class="consent-text" role="status">Не получилось проверить статус. Можно повторить проверку или сразу принять условия ниже.</p>
       <button type="button" class="btn btn-primary btn-block" onclick="retryConsent(this)">Повторить проверку</button>
     </section>
     <div id="consent-documents">
@@ -3278,7 +3278,7 @@ async function retryConsent(button) {
 
 function showConsentGate(failed = false) {
   document.getElementById('consent-retry').hidden = !failed;
-  document.getElementById('consent-documents').hidden = failed;
+  document.getElementById('consent-documents').hidden = false;
   document.getElementById('consent-gate').classList.add('open');
 }
 function hideConsentGate() {
