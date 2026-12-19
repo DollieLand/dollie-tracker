@@ -3324,7 +3324,7 @@ async function acceptConsent() {
       hideConsentGate();
       continueBootstrapAfterConsent();
     } else {
-      showToast('Не удалось сохранить согласие. Попробуйте ещё раз.');
+      showToast('Не удалось сохранить согласие (код ' + (res?.__status || '?') + (res?.error ? ', ' + res.error : '') + ')');
       if (btn) { btn.disabled = false; btn.textContent = 'Принимаю условия'; }
     }
   } catch (e) {
