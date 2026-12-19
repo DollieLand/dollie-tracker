@@ -2054,7 +2054,7 @@ try {
   <small class="build-number">DollieLand · v8</small>
 </div>
 
-<div id="dl-build" style="position:fixed;left:6px;bottom:4px;z-index:99999;font:10px monospace;color:#999;pointer-events:none">build 1219-8</div>
+<div id="dl-build" style="position:fixed;left:6px;bottom:4px;z-index:99999;font:10px monospace;color:#999;pointer-events:none">build 1219-10</div>
 <div class="consent-gate" id="consent-gate" role="dialog" aria-modal="true" aria-label="Согласие с условиями использования">
   <div class="consent-card">
     <div class="consent-icon"><svg class="icon"><use href="#icon-shield"/></svg></div>
@@ -3325,6 +3325,7 @@ async function acceptConsent() {
   consentAccepted = true;
   consentSubmitInFlight = false;
   hideConsentGate();
+  bootTask = null;
   continueBootstrapAfterConsent();
 }
 
@@ -7843,6 +7844,7 @@ function continueBootstrapAfterConsent() {
     retry.hidden = false;
   }, 15000);
   startBootstrapRequest();
+  const preloaderCap = setTimeout(hidePreloader, 2500);
   setTimeout(recordMiniAppOpen, 6000);
   bootTask = loadAppData().then(() => {
     retry.hidden = true;
@@ -7856,7 +7858,7 @@ function continueBootstrapAfterConsent() {
     retry.hidden = true;
     hidePreloader();
     try { showToast('Часть данных не загрузилась. Потяните вниз, чтобы обновить.'); } catch (_) {}
-  }).finally(() => clearTimeout(slow));
+  }).finally(() => { clearTimeout(slow); clearTimeout(preloaderCap); });
   return bootTask;
 }
 
@@ -7875,13 +7877,13 @@ async function bootstrap() {
       } catch (_) {}
     }
     startBootstrapRequest();
-    const accepted = await checkConsent();
-    if (accepted) {
-      await continueBootstrapAfterConsent();
-    } else {
-      showConsentGate(accepted === null);
-      hidePreloader();
-    }
+    // Не ждём проверку согласия: данные грузятся сразу, экран согласия
+    // показываем, только если сервер явно ответил «не принято».
+    consentAccepted = true;
+    checkConsent().then(accepted => {
+      if (accepted === false) { showConsentGate(false); hidePreloader(); }
+    });
+    await continueBootstrapAfterConsent();
   } catch (err) {
     console.error('DollieLand: ошибка запуска приложения —', err);
     if (userId && !consentAccepted) {
@@ -12438,7 +12440,7 @@ window.addEventListener('unhandledrejection', (e) => {
   }
   /* рекомендации: крупнее фото */
   .rec-img{height:112px;overflow:hidden}
-  .rec-img img{width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;transform:scale(1.45);transform-origin:50% 50%}
+  .rec-img img{width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;transform:scale(1.4);transform-origin:50% 0%}
   /* заказы: тень активной кнопки не обрезается */
   .ord-chips{overflow:visible;padding:8px 12px 20px;margin-top:-6px;margin-bottom:-2px}
   /* карточка товара на всю страницу */
