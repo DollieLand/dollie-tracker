@@ -648,3 +648,4 @@ document.addEventListener('DOMContentLoaded', function () {
     if (!handleInstallParam()) setTimeout(scheduleInstallIntro, 1500);
 });
 })();
+ 
