@@ -112,7 +112,7 @@ try {
     background: var(--bg);
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: 24px;
-    transition: opacity 0.45s ease, visibility 0.45s ease;
+    transition: opacity .2s ease-out, visibility .2s ease-out;
   }
   #preloader.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
   #preloader { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
@@ -2051,7 +2051,7 @@ try {
   </div>
   <div class="preloader-text">Открываем DollieLand…</div>
   <button type="button" id="boot-retry" hidden>Попробовать снова</button>
-  <small class="build-number">DollieLand · v9.2</small>
+  <small class="build-number">DollieLand · v9.3</small>
 </div>
 
 <div class="consent-gate" id="consent-gate" role="dialog" aria-modal="true" aria-label="Согласие с условиями использования">
@@ -2993,7 +2993,7 @@ if (tg) {
   const updateViewportHeight = (e) => {
     // Пока клавиатура «едет» или идёт набор текста — ничего не пересчитываем
     if (e && e.isStateStable === false) return;
-    if (isTypingField(document.activeElement)) return;
+    if (isTypingField(document.activeElement) || window.DLSupport?.active()) return;
     cancelAnimationFrame(vhRaf);
     vhRaf = requestAnimationFrame(() => {
       const h = Math.round(tg.viewportStableHeight || tg.viewportHeight || window.innerHeight) + 'px';
@@ -7920,7 +7920,7 @@ async function bootstrap() {
 document.addEventListener('DOMContentLoaded', bootstrap, { once: true });
 
 setInterval(() => {
-  if (document.visibilityState !== 'visible') return;
+  if (document.visibilityState !== 'visible' || window.DLSupport?.active()) return;
   if (!consentAccepted) return;
   if (document.querySelector('.bottom-sheet.open')) return;
   if (lightboxOpen || reviewPromptOpen) return;
@@ -7929,13 +7929,13 @@ setInterval(() => {
 }, 60000);
 
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && consentAccepted) {
+  if (document.visibilityState === 'visible' && consentAccepted && !window.DLSupport?.active()) {
     if (Date.now() - lastOrdersSync > 15000) loadOrders(false);
   }
 });
 
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && consentAccepted) {
+  if (document.visibilityState === 'visible' && consentAccepted && !window.DLSupport?.active()) {
     fortuneOfferShown = false;                       // повтор в тот же день не даст ключ в localStorage
     loadFortuneStatus({ silent: true, offer: true });
   }
@@ -11365,7 +11365,7 @@ window.addEventListener('unhandledrejection', (e) => {
   }
 
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') loadNewArrivals(false);
+    if (document.visibilityState === 'visible' && !window.DLSupport?.active()) loadNewArrivals(false);
   });
   // Если баннеры уже успели загрузиться до этого блока — обновляем общую ленту.
   renderCombinedBanners();
@@ -12545,8 +12545,13 @@ window.addEventListener('unhandledrejection', (e) => {
 <style>
 .dl-count{min-width:19px;height:19px;padding:0 4px;line-height:17px;text-align:center;border-radius:20px;color:white;background:#e34580;font-size:11px;font-weight:700;border:1px solid #fff}
 .dl-count[hidden],#dl-chat[hidden]{display:none!important}.icon-btn .dl-count{position:absolute;right:-3px;top:-3px}
-#dl-chat{position:fixed;left:0;right:0;top:0;height:100dvh;z-index:2147483500;overscroll-behavior:contain}
-html.dl-chatting,html.dl-chatting body{overflow:hidden!important;overscroll-behavior:none}
+#dl-chat{position:fixed;inset:0;width:100%;height:100%;z-index:2147483500;overflow:hidden;background:#fff8fb;overscroll-behavior:none;isolation:isolate}
+html.dl-chatting,html.dl-chatting body{height:100%!important;min-height:0!important;overflow:hidden!important;overscroll-behavior:none;scroll-padding:0!important;scroll-behavior:auto!important;overflow-anchor:none;background:#fff8fb!important}
+html.dl-chatting body{position:fixed;inset:0;width:100%}
+html.dl-chatting body>:not(#dl-chat){visibility:hidden!important;pointer-events:none!important}
+html.dl-chatting .app,html.dl-chatting #theme-decorations,html.dl-chatting .bottom-nav,html.dl-chatting #order-page{opacity:0!important;pointer-events:none!important}
+html.dl-chatting .app *,html.dl-chatting #theme-decorations *{animation-play-state:paused!important}
+
 </style><div id="dl-chat" hidden></div><template id="dl-chat-style"><style>
 *{box-sizing:border-box}:host{margin:0;font:15px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#f8e6ec;color:#361e2b;--rose:#d9417b;--ink:#361e2b;--muted:#907784;--line:#f2e3eb;--pink:#fff1f6}button,input,textarea,select{font:inherit;color:inherit}button{border:none;background:none;cursor:pointer;padding:0;display:inline-flex;align-items:center;justify-content:center;gap:7px}button:hover{filter:brightness(.965)}button:active{opacity:.7}b,strong{font-weight:650}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #ec6998}input,textarea{min-width:0;background:transparent;border:0;outline:0}input::placeholder,textarea::placeholder{color:#ac94a1}svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:middle}img{display:block;object-fit:contain}h1,h2,h3,p{margin:0}small,.sm{font-size:13px;color:var(--muted)}.c{color:var(--rose)}.grow{flex:1;min-width:0}.row{display:flex;align-items:center;gap:10px}.spread{display:flex;align-items:center;justify-content:space-between}.v{display:flex;flex-direction:column}.badge{display:flex;justify-content:center;align-items:center;font-size:11px;font-weight:700;background:#e64d82;color:white;border-radius:50%;height:20px;min-width:20px}.brand{font:italic bold 26px Georgia;color:#e6588b;letter-spacing:-.7px}.brand sup{font-size:14px;margin-left:3px}.panel{border:1px solid #fffcfe;border-radius:22px;background:#fffbfd;box-shadow:0 5px 16px #a7376510}.stars{color:#ffb4d2;position:absolute;right:35px;top:3px;font:90px Georgia}.stars:before,.stars:after{content:'✦';position:absolute;font-size:39px;left:-32px;top:52px}.stars:after{font-size:27px;top:10px;left:68px}.pill{padding:5px 13px;border-radius:30px;background:#fffbfc;color:var(--rose);font-size:13px;font-weight:650;box-shadow:0 3px 6px #cc467213}.pill svg,.link svg{width:15px;height:15px}
 .ibox{width:37px;height:37px;background:#fce5ee;border-radius:13px;color:#df5c8c;display:grid;place-items:center;flex:none}
@@ -12691,6 +12696,81 @@ button:disabled{opacity:.55;cursor:default}.primary{flex-shrink:0}.voicebox{back
 .phone .composer .field:focus-within{border-color:#ed8fb3;box-shadow:0 0 0 2px #f4a1bf29}
 @media(prefers-reduced-motion:no-preference){.phone .composer .field{transition:border-color .15s,box-shadow .15s}}
 
+
+/* Host covers the full screen. Only the inner phone follows keyboard height. */
+:host{background:#fff8fb;display:block;touch-action:manipulation}
+.phone{height:var(--visible-chat,100%);max-height:100%;margin:0 auto;overflow:hidden;isolation:isolate}
+.phone .head{padding-top:calc(10px + var(--safe-t,env(safe-area-inset-top,0px)))}
+.phone.typing{--safe-b:0px}
+.phone.typing .composer,.phone.small .composer{padding-block:7px}
+.phone.typing .capture,.phone.small .capture{top:7px}
+.phone.typing .voice-bin,.phone.small .voice-bin{top:7px}
+.phone .field,.phone .composer,.phone .attachbar{min-height:0;flex-shrink:0}
+.phone .composer .field{overflow:hidden}
+.phone #msg{appearance:none;-webkit-appearance:none;font-size:16px;min-width:0;margin:0;padding:0;border:0}
+.phone .composer button,.phone .capture,.phone .head button,.phone .topic-btn,.phone .sheet button,.phone .audio{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.phone button{touch-action:manipulation}
+.phone button.mic{touch-action:none}
+.phone .thread{overflow-x:hidden;overscroll-behavior-y:contain;touch-action:pan-y}
+.phone .welcome{flex-shrink:0}
+.phone .topic-btn{touch-action:pan-y}
+.phone .sheet{max-height:calc(100% - var(--safe-t,0px) - 6px);-webkit-overflow-scrolling:touch}
+.phone .sheet .results{max-height:min(43vh,var(--list-max,390px));min-height:60px;overscroll-behavior:contain;touch-action:pan-y}
+.phone .sheet input[type=search]{appearance:none;-webkit-appearance:none}
+.phone .sheet h2{padding-right:20px}
+.phone .attachbar{padding:5px 11px;background:#fffbfd;border-top:1px solid #f3e4eb}
+.phone .attachbar button{height:28px;width:30px}
+.phone .attachbar .grow{line-height:1.28}
+.phone .down-btn{bottom:calc(77px + var(--safe-b,0px))}
+.phone .attachbar:not([hidden])~.down-btn{bottom:calc(122px + var(--safe-b,0px))}
+.phone.small .thread{padding:8px 10px;gap:8px}
+.phone.small .welcome{padding:3px 1px}
+.phone.small .welcome .welcome-logo,.phone.small .welcome p{display:none}
+.phone.small .welcome h2{font-size:17px;margin-bottom:10px}
+.phone.small .topic-grid{gap:7px}
+.phone.small .topic-btn{display:flex;flex-direction:row;gap:7px;min-height:53px;justify-content:flex-start;padding:7px 8px;text-align:left;border-radius:16px;font-size:13px}
+.phone.small .topic-icon{width:32px;height:32px;flex-shrink:0;border-radius:11px}
+.phone.small .topic-icon svg{width:21px;height:21px}
+.phone.small .sheet{padding-bottom:10px}
+.phone.tiny .welcome h2{display:none}
+.phone.tiny .topic-btn{padding:4px 6px;min-height:45px}
+.phone.tiny .topic-grid{gap:5px}
+.phone.tiny .head{padding-bottom:6px;padding-top:calc(4px + var(--safe-t,0px))}
+.phone.tiny .head .avatar{width:34px;height:34px}
+.phone.tiny .sheet .hero{height:100px}
+.phone .dl-mark{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%}
+.phone .welcome-logo .dl-mark{position:relative;display:block;width:72px;height:72px;margin:auto;inset:auto;border:2px solid white;box-shadow:0 6px 15px #ae456820}
+@media(max-height:735px){.phone .welcome-logo .dl-mark{height:56px;width:56px}}
+.phone .sheet .thumb{position:relative}
+.phone .thumb img,.phone .pic img{display:block;object-fit:contain}
+.phone .sheet .pick{min-height:62px;padding:8px 5px}
+.phone .sheet .pick small{font-size:12px}
+.phone .sheet .pick:active,.phone .sheet .choice:active{background:#fff0f7}
+.phone .sheet .results .pick{content-visibility:auto;contain-intrinsic-size:auto 68px}
+.phone .sheet .pick:focus-visible{outline-offset:-2px}
+.phone .composer .capture{touch-action:none}
+.phone .capture .counter{min-width:48px}
+.phone .capture .status-msg{color:#ab4169;flex:1;font-size:13px;text-align:center}
+.phone .recording.requesting .lock-rail,.phone .recording.requesting .live-dot,.phone .recording.requesting .counter,.phone .recording.requesting .hint,.phone .recording.requesting .voice-title{display:none}
+.phone .recording.requesting .mic{box-shadow:0 0 0 4px #f176a43b;transform:none}
+.phone .audio .play{touch-action:manipulation}
+.phone .wave{cursor:default}
+.phone .wave i{transition:background .08s linear}
+.phone .play svg{pointer-events:none}
+.phone .voice-info{font-variant-numeric:tabular-nums}
+.phone .sheet .hero{flex-shrink:0}
+.phone .sheet .hero>img{object-fit:contain}
+.phone .clipimg{opacity:0}
+.phone .clipimg.loaded{opacity:1}
+.phone .clipimg.problem{opacity:1;color:#982e59}
+@media(prefers-reduced-motion:no-preference){
+ .phone .clipimg,.phone .thumb img{transition:opacity .15s ease-out}
+ .phone .sheetdim.swap,.phone .sheetdim.swap>.sheet{animation:none}
+}
+
+.phone .dl-mark{stroke:none}
+@media (hover:none){.phone .topic-btn:not(:active),.phone .pick:not(:active){filter:none}.phone .sheet .pick:not(:active){background:transparent}}
+
 </style></template><script>
 (()=>{
 'use strict';
@@ -12707,8 +12787,33 @@ const day=t=>when(t,{day:'numeric',month:'long',year:'numeric'});
 const deadline=t=>'До '+when(t,{timeZone:'Europe/Moscow',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+' МСК';
 const btn=(a,t,cl='',key='',label='')=>`<button type="button" class="${cl}" data-a="${a}" data-key="${esc(key)}" ${label?'aria-label="'+esc(label)+'"':''}>${t}</button>`;
 const tag=`<span class="tag">${I('gift')} Персональное предложение</span>`;
-const logo=`<img src="${staff?'/static/':'./'}support-logo.png" alt="">`;
-const pic=(url,cl='thumb')=>`<span class="${cl}">${url?`<img src="${esc(url)}" alt="">`:I('box')}</span>`;
+// The mark lives in the page, including the offline shell.
+const logo=`<svg class="dl-mark" viewBox="0 0 80 80" aria-hidden="true" focusable="false">
+<circle cx="40" cy="40" r="40" fill="#f8c7ce"/><circle cx="40" cy="40" r="38" fill="none" stroke="#fff4f6" stroke-width=".6"/>
+<path fill="#df7798" fill-rule="evenodd" d="M22 18h16c17 0 24 8 24 22S54 62 38 62H22v-1h5V19h-5Zm16 1v42c9 0 12-6 12-21S47 19 38 19Z"/>
+<path fill="#ef93ac" d="M17 8q0 12 11 13-11 0-11 13-1-12-11-13Q16 20 17 8M62 43q0 11 10 12-10 0-10 12-1-11-10-12 9-1 10-12"/>
+<path fill="#fff" d="M58 10q0 6 6 7-6 0-6 7-1-6-6-7 5-1 6-7M24 55q0 5 5 6-5 0-5 6-1-5-5-6 4-1 5-6M29 24q0 3 3 4-3 0-3 4-1-3-3-4 3-1 3-4"/></svg>`;
+function pic(url,cl='thumb'){
+ const source=url?assetUrl(url):'';
+ const small=cl==='thumb'?window.dlThumbUrl?.(source,160):null;
+ const image=source?`<img loading="${cl==='thumb'?'lazy':'eager'}" decoding="async" src="${esc(small||source)}" ${small?'data-fallback="'+esc(source)+'"':''} alt="">`:I('box');
+ return `<span class="${cl}">${image}</span>`
+}
+root.addEventListener('load',e=>{
+ if(e.target.matches?.('img.clipimg'))e.target.classList.add('loaded')
+},true);
+root.addEventListener('error',e=>{
+ const img=e.target;
+ if(!img.matches?.('img'))return;
+ if(img.dataset.fallback){
+   const src=img.dataset.fallback;delete img.dataset.fallback;img.src=src;return
+ }
+ if(img.matches('.clipimg')){
+   img.classList.add('problem');img.alt='Открыть фотографию';return
+ }
+ if(img.closest('.pic,.thumb,.hero'))img.outerHTML=I('box')
+},true);
+
 const avatar=u=>`<span class="avatar" style="background:${['#fbe3ee','#ede5fa','#ddf1ed','#ffe7de','#e9eaff'][Number(u.uid)%5]}">${esc(u.name.split(' ').slice(0,2).map(s=>s[0]).join('').toUpperCase())}</span>`;
 const title=u=>`<div class="grow"><b>${esc(u.name)}</b><br><small>${u.username?'@'+esc(u.username)+' · ':''}ID ${esc(u.uid)}</small></div>`;
 const nonce=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
@@ -12754,8 +12859,9 @@ function closeSheet(){
  modal++;cleanup?.();cleanup=null;Q('.sheetdim')?.remove()
 }
 function sheet(html){
- closeSheet();
- Q('article').insertAdjacentHTML('beforeend',`<div class="sheetdim"><section class="sheet" role="dialog" aria-modal="true"><div class="handle"></div>${btn('close',I('close'),'close','','Закрыть')}${html}</section></div>`);
+ const swapping=!!Q('.sheetdim');
+ root.activeElement?.blur();closeSheet();settleViewport();
+ Q('article').insertAdjacentHTML('beforeend',`<div class="sheetdim${swapping?' swap':''}"><section class="sheet" role="dialog" aria-modal="true"><div class="handle"></div>${btn('close',I('close'),'close','','Закрыть')}${html}</section></div>`);
  return modal
 }
 function showBadge(n){
@@ -12825,7 +12931,7 @@ function back(){
   if(state.sending){toast('Сообщение отправляется…');return true}
   if(!confirm('Есть неотправленные сообщения. Закрыть чат и удалить их?'))return true
  }
- dispose();root.replaceChildren();host.hidden=true;document.documentElement.classList.remove('dl-chatting');syncBackButton();return true
+ root.activeElement?.blur();dispose();root.replaceChildren();host.hidden=true;unfreezePage();syncBackButton();return true
 }
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const ease='cubic-bezier(.18,.8,.26,1)';
@@ -12833,22 +12939,92 @@ function animate(el,frames,duration=210){
  if(!el||reduced.matches||!el.animate||document.hidden)return;
  return el.animate(frames,{duration,easing:ease})
 }
-let fitFrame=0;
+let fitFrame=0, savedPage=null, settleTimers=[];
+const iosTouch=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function freezePage(){
+ if(savedPage)return;
+ const page=document.documentElement;
+ savedPage={x:scrollX,y:scrollY,body:document.body.scrollTop,previous:document.activeElement};
+ page.classList.add('dl-chatting');
+ if(scrollX||scrollY)window.scrollTo({top:0,left:0,behavior:'instant'});
+}
+function unfreezePage(){
+ if(!savedPage)return;
+ const p=savedPage;savedPage=null;
+ cancelAnimationFrame(fitFrame);fitFrame=0;
+ settleTimers.forEach(clearTimeout);settleTimers=[];
+ host.style.removeProperty('--visible-chat');host.style.removeProperty('--list-max');
+ document.documentElement.classList.remove('dl-chatting');
+ if(p.previous?.isConnected&&p.previous.matches('button,a'))p.previous.focus({preventScroll:true});
+ document.body.scrollTop=p.body;
+ window.scrollTo({top:p.y,left:p.x,behavior:'instant'})
+}
+function updateChatSize(){
+ fitFrame=0;
+ const phone=Q('.phone');
+ if(host.hidden||!state||!phone)return;
+ const vv=window.visualViewport;
+ // In Safari offsetTop can still contain the old keyboard displacement after blur.
+ // The opaque host never moves. Limit the inner panel to the actual visible height.
+ const full=host.clientHeight||innerHeight;
+ const reported=vv&&vv.scale<=1.02&&vv.height>100?vv.height:full;
+ const h=Math.round(Math.min(full,reported));
+ const width=Math.round(vv?.width||innerWidth);
+ if(state.layoutWidth!==width){state.layoutWidth=width;state.restHeight=full}
+ state.restHeight=Math.max(state.restHeight,full);
+ const typing=state.restHeight-h>92;
+ const key=[h,width,typing].join('|');
+ if(state.layoutKey===key)return;
+ state.layoutKey=key;
+ host.style.setProperty('--visible-chat',h+'px');
+ host.style.setProperty('--list-max',Math.max(65,h-228)+'px');
+ phone.classList.toggle('typing',typing);
+ phone.classList.toggle('small',h<560||(typing&&h<740));
+ phone.classList.toggle('tiny',h<433);
+ if(state.bottom&&(state.last||state.pending.size))end()
+}
 function fit(){
  if(host.hidden||fitFrame)return;
- fitFrame=requestAnimationFrame(()=>{
-  fitFrame=0;if(host.hidden)return;
-  const v=window.visualViewport,h=Math.round(v?.height||innerHeight),top=Math.round(v?.offsetTop||0);
-  const target=staff?Q('article'):host;
-  if(!target)return;
-  if(target.style.height!==h+'px')target.style.height=h+'px';
-  if(!staff){
-   if(host.style.top!==top+'px')host.style.top=top+'px';
-   Q('.phone')?.classList.toggle('typing',innerHeight-h>110)
-  }
-  if(state?.bottom)end()
- })
+ fitFrame=requestAnimationFrame(updateChatSize)
 }
+function settleViewport(){
+ if(host.hidden)return;
+ fit();settleTimers.forEach(clearTimeout);
+ settleTimers=[90,310,610].map(ms=>setTimeout(fit,ms))
+}
+function focusField(el){
+ if(!el||host.hidden)return;
+ // Give WebKit no reason to pan the page to centre the bottom input.
+ if(iosTouch&&root.activeElement!==el){
+  el.style.opacity='0';
+  requestAnimationFrame(()=>el.style.removeProperty('opacity'))
+ }
+ el.focus({preventScroll:true});
+ settleViewport()
+}
+root.addEventListener('focusin',settleViewport);
+root.addEventListener('focusout',settleViewport);
+root.addEventListener('pointerdown',e=>{
+ clearTimeout(toastTimer);Q('.toast')?.remove();
+ if(!iosTouch||e.pointerType!=='touch'||!e.target.matches('input,textarea')||
+     root.activeElement===e.target||state?.rec)return;
+ focusField(e.target)
+},{capture:true});
+function keepPageStill(){
+ if(!savedPage||host.hidden)return;
+ if(scrollY||scrollX)window.scrollTo({left:0,top:0,behavior:'instant'});
+ fit()
+}
+let touchY=0;
+root.addEventListener('touchstart',e=>{touchY=e.touches[0]?.clientY||0},{passive:true});
+root.addEventListener('touchmove',e=>{
+ if(!iosTouch||e.touches.length!==1||!e.cancelable||e.target.closest('input,textarea'))return;
+ const y=e.touches[0].clientY,dy=y-touchY;touchY=y;
+ const box=e.target.closest('.thread,.results,.sheet');
+ if(!box||box.scrollHeight<=box.clientHeight+1||(dy>0&&box.scrollTop<=0)||
+    (dy<0&&box.scrollTop+box.clientHeight>=box.scrollHeight-1))e.preventDefault()
+},{passive:false});
+
 function end(){
  const t=Q('.thread');if(!t)return;
  t.scrollTop=t.scrollHeight;
@@ -12862,6 +13038,7 @@ function jump(){
 function trackBottom(s){
  const t=Q('.thread'),b=Q('.down-btn');
  t.addEventListener('scroll',()=>{
+   if(!s.last&&!s.pending.size)return;
    const gap=t.scrollHeight-t.clientHeight-t.scrollTop;
    s.bottom=gap<38;
    b.hidden=gap<100||!s.last;
@@ -12916,7 +13093,7 @@ function observePhotos(s,t){
  },{root:t,rootMargin:'220px'});
  const loadPhoto=el=>safe(async()=>{
    try{el.src=await blob(s,el.dataset.photo)}
-   catch(e){delete el.dataset.wait;throw e}
+   catch(e){if(s===state){delete el.dataset.wait;el.classList.add('problem');el.alt='Нажмите, чтобы открыть фото'}}
  });
  for(const el of all('[data-photo]:not([data-wait])',t)){
   el.dataset.wait='1';if(s.photos)s.photos.observe(el);else loadPhoto(el)
@@ -12976,13 +13153,14 @@ function batch(s,d,older=false){
 }
 
 function select(uid,oid){
+ if(!host.hidden&&state&&!staff)return;
  if(state?.pending.size){toast('Проверьте отправку сообщений');return}
  if(staff&&state?.user&&Q('.client textarea')?.value!==state.user.note&&!confirm('Заметка не сохранена. Перейти без сохранения?'))return;
  dispose();
  const s=state={uid,orders:[],urls:new Map(),messages:new Map(),pending:new Map(),confirmed:new Map(),abort:new AbortController(),oid:oid||'',bottom:true,last:0,read:0};
  if(staff){Q('.admin').classList.add('selected');Q('.admin').classList.remove('showcard');Q('.client').innerHTML='';drawList()}
  else{
-   host.hidden=false;layout();document.documentElement.classList.add('dl-chatting');fit();syncBackButton()
+   freezePage();host.hidden=false;layout();updateChatSize();syncBackButton()
  }
  const area=Q(staff?'.center':'.phone');
  area.innerHTML=`<div class="head">${btn('back',I('left'),staff?'mobile':'','','Назад')}<span class="avatar">${staff?'':logo}</span><div class="grow"><b>${staff?'Загрузка…':'Поддержка DollieLand'}</b><div class="offline" id="online"></div></div>${staff?btn('info',I('user'),'mobile','','Клиент')+btn('archive','В архив','archive'):btn('topics',I('more'),'','','Быстрые обращения')}</div>
@@ -13013,11 +13191,41 @@ async function blob(s,id){
  return s.urls.get(+id)
 }
 
+// Load only the first page in memory after login, never mark read until the chat is visible.
+let preview=null,preloadTimer=0;
+function warmThread(){
+ if(state||background||document.hidden||navigator.connection?.saveData||!consentAccepted)return;
+ const ctrl=new AbortController();
+ const job=preview={abort:ctrl,at:Date.now(),uid:String(userId)};
+ job.task=api('thread?after=0',null,job).catch(()=>null);
+ preloadTimer=setTimeout(()=>{if(preview===job)clearWarm()},15000)
+}
+function clearWarm(){
+ clearTimeout(preloadTimer);
+ preview?.abort.abort();preview=null
+}
+async function firstPage(s){
+ if(preview&&preview.uid===s.uid&&Date.now()-preview.at<15000){
+  const job=preview;preview=null;clearTimeout(preloadTimer);
+  const cancel=()=>job.abort.abort();
+  s.abort.signal.addEventListener('abort',cancel,{once:true});
+  const data=await job.task;
+  s.abort.signal.removeEventListener('abort',cancel);
+  if(s!==state)throw new DOMException('Закрыто','AbortError');
+  if(Array.isArray(data?.items)&&Array.isArray(data?.orders)){
+   s.again=true;
+   return data
+  }
+ }
+ clearWarm();
+ return api('thread?after=0',null,s)
+}
+
 async function sync(s){
  if(s!==state||!s||s.loading||s.sending)return;
  s.loading=true;
  try{
-  const d=await api('thread?after='+s.last+(s.ready?'&poll=1':''),null,s);
+  const d=s.ready?await api('thread?after='+s.last+'&poll=1',null,s):await firstPage(s);
   if(s!==state||s.sending)return;
   const t=Q('.thread');
   if(!s.ready){
@@ -13035,10 +13243,10 @@ async function sync(s){
   }
   const presence=d.online?'В сети':staff?'Не в сети':'Ответим в этом чате';
   if(Q('#online').textContent!==presence)Q('#online').textContent=presence;
-  Q('#online').className=d.online?'online-text':'offline';
+  if(Q('#online').className!==(d.online?'online-text':'offline'))Q('#online').className=d.online?'online-text':'offline';
   Q('.head .avatar').classList.toggle('online',d.online);
   batch(s,d);s.ready=true;
-  if(s.bottom&&s.last&&!Q('.sheetdim')&&!document.hidden&&(!staff||!matchMedia('(max-width:999px)').matches||Q('.selected:not(.showcard)'))&&(s.read<s.last||Date.now()-s.heartbeat>30000)){
+  if(!s.again&&s.bottom&&s.last&&!Q('.sheetdim')&&!document.hidden&&(!staff||!matchMedia('(max-width:999px)').matches||Q('.selected:not(.showcard)'))&&(s.read<s.last||Date.now()-s.heartbeat>30000)){
    const mid=s.last;
    await api('read',{id:mid},s);
    if(s!==state)return;
@@ -13077,7 +13285,7 @@ function draftTopic(s,title,orderId,placeholder){
  s.topic=title;s.oid=orderId||'';
  const input=Q('#msg');
  input.placeholder=placeholder||'Сообщение…';
- controls();input.focus();fit()
+ controls();focusField(input)
 }
 function chooseTopic(s,i){
  if(!s?.ready||s.rec||staff)return;
@@ -13100,14 +13308,41 @@ async function chooseProduct(s){
   catch{if(k===modal)results.textContent='Не удалось загрузить каталог. Можно написать название товара в сообщении.';return}
  }
  if(k!==modal||state!==s)return;
+ let next=0,frame=0;
+ const nodes=new Map();
  function draw(){
+  frame=0;
+  if(k!==modal||state!==s)return;
   const q=search.value.toLowerCase().trim();
   const found=items.filter(p=>p?.id!=null&&p.name&&(p.name+' '+p.id).toLowerCase().includes(q));
-  s.choices=found.slice(0,60);
-  results.innerHTML=s.choices.map((p,i)=>btn('topic-product',pic(p.image_url||p.images?.[0])+`<div class="grow"><b>${esc(p.name)}</b><small>${p.in_stock===false?'Нет в наличии':money(p.price)} · № ${esc(p.id)}</small></div>`+I('right'),'pick',i)).join('')||'<p>Ничего не найдено. Можно написать название товара.</p>';
-  if(found.length>60)results.insertAdjacentHTML('beforeend','<small>Показаны первые 60 товаров. Уточните название в поиске.</small>')
+  s.choices=found;
+  next=0;
+  results.scrollTop=0;
+  results.replaceChildren();
+  if(!found.length){results.innerHTML='<p>Ничего не найдено. Можно написать название товара.</p>';return}
+  appendPage()
  }
- search.oninput=draw;draw()
+ function appendPage(){
+  const fragment=document.createDocumentFragment(),limit=Math.min(s.choices.length,next+12);
+  for(;next<limit;next++){
+    const p=s.choices[next],id=String(p.id);
+    let node=nodes.get(id);
+    if(!node){
+      const tmpl=document.createElement('template');
+      tmpl.innerHTML=btn('topic-product',pic(p.image_url||p.images?.[0])+`<div class="grow"><b>${esc(p.name)}</b><small>${p.in_stock===false?'Нет в наличии':money(p.price)} · № ${esc(p.id)}</small></div>`+I('right'),'pick',next);
+      node=tmpl.content.firstElementChild;
+      nodes.set(id,node)
+    }
+    node.dataset.key=String(next);fragment.append(node)
+  }
+  results.append(fragment)
+ }
+ results.addEventListener('scroll',()=>{
+   if(!frame&&s.choices&&next<s.choices.length&&results.scrollTop+results.clientHeight>=results.scrollHeight-190)appendPage()
+ },{passive:true});
+ search.oninput=()=>{if(!frame)frame=requestAnimationFrame(draw)};
+ cleanup=()=>{cancelAnimationFrame(frame);nodes.clear();s.choices=null};
+ draw()
 }
 
 function controls(){
@@ -13122,10 +13357,11 @@ function controls(){
   button.classList.toggle('send',send);
   button.ariaLabel=send?'Отправить':'Голосовое сообщение'
  }
- if(s.bottom&&name)end()
+ if(s.bottom&&name&&s.last&&!bar.hidden&&s.lastLabel!==name)end();
+ s.lastLabel=name
 }
 function put(t){
- closeSheet();const inp=Q('#msg');inp.value=t;inp.focus({preventScroll:true});controls()
+ closeSheet();const inp=Q('#msg');inp.value=t;focusField(inp);controls()
 }
 function ack(s,item,id){
  const el=item.el;
@@ -13182,7 +13418,7 @@ function retryLocal(s,key,discard){
   if(item.url){URL.revokeObjectURL(item.url);s.urls.delete(key)}
   if(!s.pending.size&&!s.confirmed.size){
    Q('.pending-day')?.remove();
-   if(!s.last)Q('.thread').insertAdjacentHTML('afterbegin',welcome())
+   if(!s.last&&!Q('.welcome'))Q('.thread').insertAdjacentHTML('afterbegin',welcome())
   }
   return
  }
@@ -13237,7 +13473,9 @@ function stopTracks(v){
 }
 function clearVoice(s,discard=false){
  const v=s?.rec;if(!v)return;
- s.rec=null;
+ s.rec=null;clearTimeout(v.prompt);
+ v.form.classList.remove('requesting');
+ if(!v.recorder)s.micCooldown=performance.now()+430;
  stopTracks(v);
  if(v.url)URL.revokeObjectURL(v.url);
  Q('audio',v.box)?.pause();v.box.replaceChildren();
@@ -13292,14 +13530,27 @@ async function record(s,pointer){
  const form=Q('.composer'),mic=Q('.mic'),box=Q('.capture');
  const v=s.rec={form,mic,box,pressed:performance.now(),pointer:pointer?.pointerId,x:pointer?.clientX,y:pointer?.clientY};
  if(pointer)try{mic.setPointerCapture(pointer.pointerId)}catch{}
+ s.playTicket=(s.playTicket||0)+1;
  s.audio?.pause();
  box.innerHTML=`<span class="live-dot"></span><span class="counter">0:00,0</span><span class="hint">${I('left')} Влево — отмена</span><span class="lock-rail">${I('lock')}${I('left')}</span>`;
  form.classList.add('recording','held');
+ v.prompt=setTimeout(()=>{
+   if(s.rec!==v||v.recorder)return;
+   form.classList.add('requesting');
+   box.insertAdjacentHTML('beforeend','<span class="status-msg">Подключаем микрофон…</span>')
+ },180);
  animate(box,[{opacity:.1,transform:'translateX(12px)'},{opacity:1,transform:'none'}],160);
  animate(mic,[{transform:'scale(1)'},{transform:'scale(1.34)'}],145);
  if(!pointer)lockVoice(v);
  try{
-  const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  let stream;
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}
+  finally{if(s.rec!==v&&state===s&&!s.rec&&iosTouch)s.micCooldown=performance.now()+320}
+  clearTimeout(v.prompt);
+  if(s.rec===v){
+   form.classList.remove('requesting');
+   Q('.status-msg',box)?.remove();settleViewport()
+  }
   if(s.rec!==v||state!==s||document.hidden){stream.getTracks().forEach(track=>track.stop());if(s.rec===v)clearVoice(s);return}
   v.stream=stream;
   const mimeType=['audio/mp4','audio/webm;codecs=opus','audio/ogg;codecs=opus'].find(x=>MediaRecorder.isTypeSupported(x));
@@ -13375,18 +13626,37 @@ root.addEventListener('click',e=>{
 });
 
 async function play(s,el,id){
+ const ticket=s.playTicket=(s.playTicket||0)+1;
+ const box=el.closest('.audio'),label=Q('.voice-info',box),bars=all('i',box);
  let a=s.audio;
  if(s.playing!==id){
-  if(a){a.pause();a.removeAttribute('src');a.load();URL.revokeObjectURL(s.urls.get(+s.playing));s.urls.delete(+s.playing)}
-  s.playing=null;const url=await blob(s,id);s.audio?.pause();
+  if(a){a.pause();a.removeAttribute('src');a.load()}
+  s.playing=null;
+  el.setAttribute('aria-busy','true');el.innerHTML=I('clock');
+  let url;
+  try{url=await blob(s,id)}
+  finally{el.removeAttribute('aria-busy');el.innerHTML=I('play')}
+  if(ticket!==s.playTicket||s!==state||s.rec)return;
   a=s.audio=new Audio(url);s.playing=id;
-  const box=el.closest('.audio'),bars=all('i',box);
-  a.ontimeupdate=()=>{const t=Math.floor(a.currentTime);Q('.voice-info',box).textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');bars.forEach((v,i)=>v.classList.toggle('on',i/bars.length<a.currentTime/a.duration))};
-  a.onplay=()=>el.textContent='Ⅱ';a.onpause=()=>el.innerHTML=I('play')
+  const seconds=s.messages.get(+id)?.seconds||0;
+  let last=-1,frame=0;
+  function show(){
+    const total=Number.isFinite(a.duration)&&a.duration>0?a.duration:seconds;
+    const pos=a.ended?0:a.currentTime;
+    const step=total?Math.round(bars.length*pos/total):0;
+    if(last!==step){bars.forEach((v,i)=>v.classList.toggle('on',i<step));last=step}
+    const value=durationLabel(a.ended?Math.round(total):Math.floor(pos));
+    if(label.textContent!==value)label.textContent=value;
+    if(!a.paused&&!a.ended&&state===s&&s.audio===a&&!document.hidden)frame=requestAnimationFrame(show)
+  }
+  a.onplay=()=>{el.innerHTML=I('pause');el.ariaLabel='Пауза';cancelAnimationFrame(frame);show()};
+  a.onpause=()=>{cancelAnimationFrame(frame);el.innerHTML=I('play');el.ariaLabel='Прослушать'};
+  a.onended=()=>{a.onpause();show()}
  }
  if(!a.paused)return a.pause();
- try{await a.play()}catch{toast('Браузер не поддерживает эту запись')}
+ try{await a.play()}catch{if(state===s&&s.playing===id)toast('Не удалось воспроизвести запись')}
 }
+
 async function picker(products){
  const s=state,key=sheet(`<h2>${products?'Персональное предложение':'Написать клиенту'}</h2><input placeholder="${products?'Название товара':'Имя, @username или Telegram ID'}" id="query"><div class="results">Загрузка…</div>`);
  const query=Q('#query');query.focus();
@@ -13514,7 +13784,7 @@ async function click(el){
    if(!o)return;
    return sheet(`<h2>Заказ № ${esc(o.id)}</h2>${o.photo?pic(o.photo,'hero'):''}<h2>${esc(o.title)}</h2><div class="info">${I('box')}${esc(o.status)}</div><p>${esc(o.eta)}</p>${btn('linkorder','Обсудить в чате','primary',key)}`)
  }
- case 'linkorder':s.oid=key;closeSheet();Q('.admin')?.classList.remove('showcard');Q('#msg').focus();return controls();
+ case 'linkorder':s.oid=key;closeSheet();Q('.admin')?.classList.remove('showcard');controls();return focusField(Q('#msg'));
  case 'upload':closeSheet();Q('#upload').click();return;
  case 'detach':s.topic='';if(!staff)Q('#msg').placeholder='Сообщение…';s.oid='';s.file=null;s.voice=false;s.fileKey='';return controls();
  case 'play':return play(s,el,key);
@@ -13530,6 +13800,7 @@ async function click(el){
 root.addEventListener('click',e=>{
  if(e.target.classList.contains('sheetdim'))return closeSheet();
  const el=e.target.closest('[data-a]');
+ if(el&&state?.micCooldown>performance.now()&&['topic','attach','topics'].includes(el.dataset.a))return;
  if(el&&(!state?.rec||['back','discard','listen'].includes(el.dataset.a)))safe(()=>click(el))
 });
 root.addEventListener('beforeinput',e=>{if(state?.rec&&e.target.id==='msg')e.preventDefault()});
@@ -13565,17 +13836,21 @@ function start(){
     if(uid&&!state&&!Q('.sheetdim'))select(uid)
    })
  }else if(params.get('support')==='1')select(String(userId));
+ if(!staff&&!state)preloadTimer=setTimeout(warmThread,500);
  if(!staff&&!state&&Number.isInteger(window.__dlChatCount))timer=setTimeout(tick,22000);else tick();
  window.addEventListener('resize',fit);
  window.visualViewport?.addEventListener('resize',fit);
- window.visualViewport?.addEventListener('scroll',fit);
+ window.visualViewport?.addEventListener('scroll',fit,{passive:true});
+ window.addEventListener('scroll',keepPageStill,{passive:true});
+ window.addEventListener('orientationchange',settleViewport);
+ window.addEventListener('focus',settleViewport);
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!host.hidden)back()});
  document.addEventListener('visibilitychange',()=>{
-   if(document.hidden){clearTimeout(timer);state?.audio?.pause();if(state?.rec&&!state.rec.url)clearVoice(state);if(cleanup)closeSheet()}
-   else tick()
+   if(document.hidden){clearWarm();clearTimeout(timer);state?.audio?.pause();if(state?.rec&&!state.rec.url)clearVoice(state);if(cleanup)closeSheet()}
+   else {settleViewport();tick()}
  });
- window.addEventListener('pagehide',()=>{background=true;clearTimeout(timer);state?.audio?.pause();if(state?.rec&&!state.rec.url)clearVoice(state);if(cleanup)closeSheet()});
- window.addEventListener('pageshow',()=>{if(background){background=false;tick()}})
+ window.addEventListener('pagehide',()=>{background=true;clearWarm();clearTimeout(timer);state?.audio?.pause();if(state?.rec&&!state.rec.url)clearVoice(state);if(cleanup)closeSheet()});
+ window.addEventListener('pageshow',()=>{if(background){background=false;settleViewport();tick()}})
 }
 if(staff)start();
 else{
