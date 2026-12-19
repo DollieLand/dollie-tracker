@@ -2051,17 +2051,12 @@ try {
   </div>
   <div class="preloader-text">Открываем DollieLand…</div>
   <button type="button" id="boot-retry" hidden>Попробовать снова</button>
-  <small class="build-number">DollieLand · v8</small>
+  <small class="build-number">DollieLand · v9.0</small>
 </div>
 
 <div class="consent-gate" id="consent-gate" role="dialog" aria-modal="true" aria-label="Согласие с условиями использования">
   <div class="consent-card">
     <div class="consent-icon"><svg class="icon"><use href="#icon-shield"/></svg></div>
-    <section id="consent-retry" hidden>
-      <h2>Не удалось проверить условия</h2>
-      <p class="consent-text" role="status">Не получилось проверить статус. Можно повторить проверку или сразу принять условия ниже.</p>
-      <button type="button" class="btn btn-primary btn-block" onclick="retryConsent(this)">Повторить проверку</button>
-    </section>
     <div id="consent-documents">
     <h2>Добро пожаловать в DollieLand!</h2>
     <p class="consent-text">Перед тем как продолжить, пожалуйста, ознакомьтесь с документами, регулирующими использование сервиса.</p>
@@ -2082,6 +2077,7 @@ try {
         <svg class="icon chev"><use href="#icon-chevron-right"/></svg>
       </a>
     </div>
+    <p class="consent-text" id="consent-save-error" role="alert" hidden></p>
     <button type="button" class="btn btn-primary btn-block" id="consent-accept-btn" onclick="acceptConsent()">Принимаю условия</button>
     <p class="consent-footnote">Нажимая «Принимаю условия», вы подтверждаете, что ознакомились с документами выше и согласны с изложенными в них условиями.</p>
     </div>
@@ -2310,6 +2306,10 @@ try {
     <header class="app-header">
       <div class="brand">DollieLand</div>
       <div class="app-header-actions">
+        <button type="button" class="icon-btn" style="position:relative" onclick="DLSupport.open()" aria-label="Поддержка DollieLand">
+          <svg class="icon"><use href="#icon-message-circle"/></svg>
+          <span class="dl-count" hidden></span>
+        </button>
         <button class="icon-btn" onclick="openNotificationsSheet()" aria-label="Уведомления">
           <svg class="icon" data-seasonal-icon="bell"><use href="#icon-bell"/></svg>
           <span class="dot" id="notif-dot" hidden></span>
@@ -2507,9 +2507,9 @@ try {
         <span class="label">Помощь</span>
         <svg class="icon chev"><use href="#icon-chevron-right"/></svg>
       </button>
-      <button class="menu-item" onclick="openSheet('contact')">
+      <button class="menu-item" onclick="DLSupport.open()">
         <svg class="icon"><use href="#icon-message-circle"/></svg>
-        <span class="label">Связаться с DollieLand</span>
+        <span class="label">Поддержка DollieLand</span><span class="dl-count" hidden></span>
         <svg class="icon chev"><use href="#icon-chevron-right"/></svg>
       </button>
     </div>
@@ -3057,13 +3057,14 @@ let reviewPromptOpen = false;
 
 function syncBackButton() {
   if (!tg) return;
-  const anyOpen = !!document.querySelector('#order-page.open, .bottom-sheet.open') || lightboxOpen || reviewPromptOpen || isFortuneScreenOpen();
+  const anyOpen = window.DLSupport?.active() || !!document.querySelector('#order-page.open, .bottom-sheet.open') || lightboxOpen || reviewPromptOpen || isFortuneScreenOpen();
   if (anyOpen) tg.BackButton.show();
   else tg.BackButton.hide();
 }
 
 if (tg) {
   tg.BackButton.onClick(() => {
+    if(window.DLSupport?.back())return;
     hapticImpact('light');
     if (lightboxOpen) { closePhotoLightbox(); return; }
     if (reviewPromptOpen) { dismissReviewPrompt(); return; }
@@ -3141,7 +3142,17 @@ function startBootstrapRequest() {
   window.__dlBoot = (async () => {
     try {
       const d = await orig('/api/me/bootstrap', {}, { timeoutMs: 6500, retries: 0 });
-      if (d && d.ok) parts = d.parts;
+      if (d && d.ok) {
+        parts = d.parts;
+        const chat = d.parts?.support_badge?.body;
+        if (chat?.ok && !window.__supportReady) {
+          window.__dlChatCount=chat.unread;
+          document.querySelectorAll('.dl-count').forEach(el=>{
+            el.hidden=!chat.unread;
+            el.textContent=chat.unread>99?'99+':chat.unread||'';
+          });
+        }
+      }
     } catch (_) {}
   })();
   // Bootstrap нужен лишь на старте. Не держим ответы в памяти всю сессию.
@@ -3247,39 +3258,24 @@ function setConsentLinks(offerUrl, termsUrl, privacyUrl) {
   if (privacyEl) privacyEl.href = consentDocUrls.privacy;
 }
 
-async function checkConsent() {
+async function checkConsent(timeoutMs = 6500) {
   if (!userId) return true;
   try {
-    const data = await apiFetch('/api/me/consent', {}, {timeoutMs: 3500, retries: 0});
-    if (!data?.ok || typeof data.accepted !== 'boolean') throw new Error('consent');
-    setConsentLinks(data.offer_url, data.terms_url, data.privacy_url);
-    consentAccepted = data.accepted;
-    return consentAccepted;
+    const data = await apiFetch('/api/me/consent', {}, {timeoutMs, retries: 0});
+    if (data?.ok) {
+      setConsentLinks(data.offer_url, data.terms_url, data.privacy_url);
+      consentAccepted = data.accepted === true;
+      return consentAccepted;
+    }
   } catch (_) {
-    consentAccepted = true;
-    return true;
+    // Если проверка недоступна, всё равно можно отправить согласие.
   }
+  return false;
 }
 
-async function retryConsent(button) {
-  if (button.disabled) return;
-  button.disabled = true;
-  button.textContent = 'Проверяем…';
-  try {
-    const accepted = await checkConsent();
-    if (accepted) {
-      hideConsentGate();
-      continueBootstrapAfterConsent();
-    } else showConsentGate(accepted === null);
-  } finally {
-    button.disabled = false;
-    button.textContent = 'Повторить проверку';
-  }
-}
-
-function showConsentGate(failed = false) {
-  document.getElementById('consent-retry').hidden = !failed;
-  document.getElementById('consent-documents').hidden = false;
+function showConsentGate() {
+  setConsentLinks(consentDocUrls.offer, consentDocUrls.terms, consentDocUrls.privacy);
+  document.getElementById('consent-save-error').hidden = true;
   document.getElementById('consent-gate').classList.add('open');
 }
 function hideConsentGate() {
@@ -3313,18 +3309,41 @@ function openConsentDocsSheet() {
 
 let consentSubmitInFlight = false;
 async function acceptConsent() {
-  if (consentSubmitInFlight) return;
+  if (consentSubmitInFlight || consentAccepted || !userId) return;
   consentSubmitInFlight = true;
   const btn = document.getElementById('consent-accept-btn');
-  if (btn) { btn.disabled = true; btn.textContent = 'Секунду…'; }
+  const error = document.getElementById('consent-save-error');
+  error.hidden = true;
+  btn.disabled = true;
+  btn.textContent = 'Сохраняем…';
+  let message = 'Не удалось сохранить согласие. Нажмите «Принимаю условия» ещё раз.';
   try {
     const res = await apiPost('/api/me/consent', {});
-    if (res?.ok && res.accepted === true) hapticNotification('success');
-  } catch (e) {}
-  consentAccepted = true;
-  consentSubmitInFlight = false;
+    if (res.__status === 401 || res.__status === 403) {
+      message = tg ? 'Сессия истекла. Закройте приложение и откройте его снова в Telegram.'
+                   : 'Сессия истекла. Войдите в приложение снова через Telegram.';
+    } else if (res.__status >= 200 && res.__status < 300 && res.ok && res.accepted === true) {
+      setConsentLinks(res.offer_url || consentDocUrls.offer, res.terms_url || consentDocUrls.terms,
+                      res.privacy_url || consentDocUrls.privacy);
+      consentAccepted = true;
+    }
+  } catch (_) {
+    // При обрыве связи после записи проверяем результат без повторного POST.
+    btn.textContent = 'Проверяем сохранение…';
+    await checkConsent(3500);
+    message = 'Нет ответа от сервера. Проверьте соединение и нажмите «Принимаю условия» ещё раз.';
+  } finally {
+    consentSubmitInFlight = false;
+    btn.disabled = false;
+    btn.textContent = 'Принимаю условия';
+  }
+  if (!consentAccepted) {
+    error.textContent = message;
+    error.hidden = false;
+    return;
+  }
+  hapticNotification('success');
   hideConsentGate();
-  bootTask = null;
   continueBootstrapAfterConsent();
 }
 
@@ -6701,7 +6720,7 @@ function maybeOfferFortune(attempt) {
   try {
     if (localStorage.getItem(offerKey) === '1') return;
   } catch (_) {}
-  const busy = !consentAccepted || isFortuneScreenOpen() || lightboxOpen || reviewPromptOpen
+  const busy = window.DLSupport?.active() || !consentAccepted || isFortuneScreenOpen() || lightboxOpen || reviewPromptOpen
     || window.__dlInstallOfferPending
     || isTypingField(document.activeElement)
     || document.getElementById('tab-search')?.classList.contains('active')
@@ -7798,20 +7817,18 @@ async function loadAppData() {
     return result;
   }
   if (!userId) return;
-  [
-    loadLoyalty(),
-    section(loadBanners(), 'tab-home'),
-    window.loadNewArrivals?.(true),
-    loadNotifications(false),
-    section(window.loadCatalog(false), 'tab-catalog'),
-    section(window.loadReviews(false, { silentIfSame: true }), 'tab-reviews'),
-    refreshSearchBadge()
-  ].forEach(p => Promise.resolve(p).catch(() => {}));
   const [recResult] = await Promise.allSettled([
     section(window.loadRecommended(), 'tab-home'),
     loadThemeConfig(),
     section(loadOrders(false), 'tab-orders'),
-    loadFortuneStatus({ silent: true })
+    loadLoyalty(),
+    section(loadBanners(), 'tab-home'),
+    window.loadNewArrivals?.(true),
+    loadNotifications(false),
+    loadFortuneStatus({ silent: true }),
+    section(window.loadCatalog(false), 'tab-catalog'),
+    section(window.loadReviews(false, { silentIfSame: true }), 'tab-reviews'),
+    refreshSearchBadge()
   ]);
   const count = recResult.value;
   if (!ordersLoaded || !fortuneStatus || !Number.isInteger(count)) {
@@ -7819,14 +7836,14 @@ async function loadAppData() {
   }
   renderFortuneEntry();
   const summary = renderHomeOrderCount();
-  await Promise.race([window.fortuneArtReady, new Promise(r => setTimeout(r, 1200))]);
+  await window.fortuneArtReady;
   renderFortune();
   prepareImages(document);
   const ready = [];
   for (const [img, item] of images) if (img.isConnected) ready.push(item.ready);
   images.clear();
-  await Promise.race([Promise.allSettled([...ready, document.fonts?.ready]), new Promise(r => setTimeout(r, 1500))]);
-  await Promise.race([Promise.resolve(window.waitForAppViewport?.()), new Promise(r => setTimeout(r, 800))]);
+  await Promise.allSettled([...ready, document.fonts?.ready]);
+  await window.waitForAppViewport?.();
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   const attempts = document.getElementById('fortune-entry-sub').textContent.trim();
   const cards = document.querySelectorAll('#rec-grid .rec-card');
@@ -7848,21 +7865,20 @@ function continueBootstrapAfterConsent() {
     retry.hidden = false;
   }, 15000);
   startBootstrapRequest();
-  const preloaderCap = setTimeout(hidePreloader, 2500);
   setTimeout(recordMiniAppOpen, 6000);
   bootTask = loadAppData().then(() => {
     retry.hidden = true;
     retry.onclick = null;
     hidePreloader();
     handleSearchDeepLink();
+    window.__supportReady=true;
+    window.DLSupport?.start();
     if (userId) setTimeout(() => maybeOfferFortune(), 1400);
   }, error => {
     console.error('DollieLand: ошибка загрузки данных', error);
     text.textContent = 'Не удалось загрузить главную';
-    retry.hidden = true;
-    hidePreloader();
-    try { showToast('Часть данных не загрузилась. Потяните вниз, чтобы обновить.'); } catch (_) {}
-  }).finally(() => { clearTimeout(slow); clearTimeout(preloaderCap); });
+    retry.hidden = false;
+  }).finally(() => clearTimeout(slow));
   return bootTask;
 }
 
@@ -7880,18 +7896,17 @@ async function bootstrap() {
         localStorage.removeItem('dl_consent_ok_' + userId);
       } catch (_) {}
     }
-    startBootstrapRequest();
-    // Не ждём проверку согласия: данные грузятся сразу, экран согласия
-    // показываем, только если сервер явно ответил «не принято».
-    consentAccepted = true;
-    checkConsent().then(accepted => {
-      if (accepted === false) { showConsentGate(false); hidePreloader(); }
-    });
-    await continueBootstrapAfterConsent();
+    const accepted = await checkConsent();
+    if (accepted) {
+      await continueBootstrapAfterConsent();
+    } else {
+      showConsentGate();
+      hidePreloader();
+    }
   } catch (err) {
     console.error('DollieLand: ошибка запуска приложения —', err);
     if (userId && !consentAccepted) {
-      showConsentGate(true);
+      showConsentGate();
       hidePreloader();
     } else {
       const retry = document.getElementById('boot-retry');
@@ -9602,7 +9617,7 @@ window.addEventListener('unhandledrejection', (e) => {
       ${o.delivery_date ? `<div class="op-card op-eta"><svg class="icon"><use href="#icon-calendar"/></svg>
         <div><small>Ожидаемый срок доставки</small><b>${escapeHtml(o.delivery_date)}</b></div>
         <button type="button" onclick="showToast('Срок ориентировочный и может измениться')"><svg class="icon"><use href="#icon-alert-circle"/></svg></button></div>` : ''}
-      <button type="button" class="op-ask" onclick="openSheet('contact')"><svg class="icon"><use href="#icon-message-circle"/></svg>Вопрос по заказу</button>
+      <button type="button" class="op-ask" onclick="DLSupport.open(this.closest('#order-page').dataset.orderId)"><svg class="icon"><use href="#icon-message-circle"/></svg>Вопрос по заказу</button>
     </div>`;
     if (updating && page.querySelector('.op-head')) {
       const next = layout.content;
@@ -12527,5 +12542,578 @@ window.addEventListener('unhandledrejection', (e) => {
   .cat-reviews{margin-top:22px}
   .cat-reviews:empty{display:none}
 </style>
-</body>
+<style>
+.dl-count{min-width:19px;height:19px;padding:0 4px;line-height:17px;text-align:center;border-radius:20px;color:white;background:#e34580;font-size:11px;font-weight:700;border:1px solid #fff}
+.dl-count[hidden],#dl-chat[hidden]{display:none!important}.icon-btn .dl-count{position:absolute;right:-3px;top:-3px}
+#dl-chat{position:fixed;left:0;right:0;top:0;height:100dvh;z-index:2147483500;overscroll-behavior:contain}
+html.dl-chatting,html.dl-chatting body{overflow:hidden!important;overscroll-behavior:none}
+</style><div id="dl-chat" hidden></div><template id="dl-chat-style"><style>
+*{box-sizing:border-box}:host{margin:0;font:15px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#f8e6ec;color:#361e2b;--rose:#d9417b;--ink:#361e2b;--muted:#907784;--line:#f2e3eb;--pink:#fff1f6}button,input,textarea,select{font:inherit;color:inherit}button{border:none;background:none;cursor:pointer;padding:0;display:inline-flex;align-items:center;justify-content:center;gap:7px}button:hover{filter:brightness(.965)}button:active{opacity:.7}b,strong{font-weight:650}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #ec6998}input,textarea{min-width:0;background:transparent;border:0;outline:0}input::placeholder,textarea::placeholder{color:#ac94a1}svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:middle}img{display:block;object-fit:contain}h1,h2,h3,p{margin:0}small,.sm{font-size:13px;color:var(--muted)}.c{color:var(--rose)}.grow{flex:1;min-width:0}.row{display:flex;align-items:center;gap:10px}.spread{display:flex;align-items:center;justify-content:space-between}.v{display:flex;flex-direction:column}.badge{display:flex;justify-content:center;align-items:center;font-size:11px;font-weight:700;background:#e64d82;color:white;border-radius:50%;height:20px;min-width:20px}.brand{font:italic bold 26px Georgia;color:#e6588b;letter-spacing:-.7px}.brand sup{font-size:14px;margin-left:3px}.panel{border:1px solid #fffcfe;border-radius:22px;background:#fffbfd;box-shadow:0 5px 16px #a7376510}.stars{color:#ffb4d2;position:absolute;right:35px;top:3px;font:90px Georgia}.stars:before,.stars:after{content:'✦';position:absolute;font-size:39px;left:-32px;top:52px}.stars:after{font-size:27px;top:10px;left:68px}.pill{padding:5px 13px;border-radius:30px;background:#fffbfc;color:var(--rose);font-size:13px;font-weight:650;box-shadow:0 3px 6px #cc467213}.pill svg,.link svg{width:15px;height:15px}
+.ibox{width:37px;height:37px;background:#fce5ee;border-radius:13px;color:#df5c8c;display:grid;place-items:center;flex:none}
+.head{display:flex;align-items:center;padding:7px 17px 14px 12px;gap:10px;border-bottom:1px solid #f3e5ed;background:#fff8fb;flex:none}.head button{width:26px;height:40px;color:#b84973}.avatar{border-radius:50%;width:45px;height:45px;position:relative;flex:none;display:grid;place-items:center;font-size:16px;font-weight:650;letter-spacing:-.3px;background:#fae3ed;color:#b6577e}.avatar img{width:100%;height:100%;border-radius:50%}.online:after{content:'';position:absolute;bottom:0px;right:0px;height:10px;width:10px;border:2px solid #fff;border-radius:50%;background:#56bf94}.head b{font-size:16px;letter-spacing:-.25px}.online-text{font-size:12px;color:#358568;margin-top:2px}
+.chat-bg{background-color:#fbeef4;background-image:radial-gradient(#fff9fc 1px, transparent 1.5px);background-size:20px 20px}.thread{padding:12px 13px;flex:1;min-height:0;overflow:auto;scrollbar-width:none;display:flex;flex-direction:column;gap:9px;align-items:flex-start}.thread>*{flex:none}.today{align-self:center;background:#fffcfdbd;border-radius:20px;color:#977184;font-size:12px;font-weight:600;padding:4px 12px;margin-bottom:2px}
+.bubble{border-radius:19px 19px 19px 5px;background:#fff;box-shadow:0 2px 6px #6b28410a;max-width:86%;padding:10px 13px 8px;position:relative;text-align:left;overflow-wrap:anywhere;line-height:1.34;font-size:15px}.out{align-self:flex-end;background:#fbd2e2;border-radius:19px 19px 5px 19px}.meta{float:right;display:flex;align-items:center;gap:3px;margin:6px 0 0 12px;color:#9e8391;font-size:11px;line-height:14px}.out .meta{color:#a65578}.meta svg{height:15px;width:16px}
+.reply{border-left:3px solid #e36695;padding:6px 9px;border-radius:4px 12px 12px 4px;background:#fff8fb94;display:flex;align-items:center;gap:9px;margin-bottom:7px;cursor:pointer}.reply img{height:44px;width:39px;object-fit:cover;border-radius:7px;background:white}.reply b{display:block;font-size:13px;color:#b53165;margin-bottom:3px}.reply small{font-size:13px;color:#6b4458}.audio{display:flex;align-items:center;gap:11px;min-width:244px}.play,.mic{border-radius:50%;width:39px;height:39px;color:white;background:linear-gradient(150deg,#f378a2,#dd457e);flex:none}.play svg{width:19px;fill:white}.wave{display:flex;gap:2px;height:24px;align-items:center}.wave i{background:#e76595;border-radius:5px;width:3px}.voice-info{display:flex;align-items:center;justify-content:space-between;color:#966177;font-size:11px}.voice-info .meta{margin:0}
+.offer{padding:12px;width:306px;max-width:92%;background:#fff;border-radius:20px 20px 20px 5px;box-shadow:0 3px 12px #9f497613;border:1px solid #fff;cursor:pointer}.offer .tag,.tag{font-weight:650;color:#c54476;font-size:13px;display:inline-flex;align-items:center;gap:6px}.tag svg{width:17px;height:17px}.offer .row{margin:8px 0 11px;gap:12px}.offer .pic{width:79px;height:93px;background:linear-gradient(145deg,#fff0f3,#f9e1eb);border-radius:13px;flex:none;overflow:hidden}.pic img{width:100%;height:100%;object-fit:contain}.offer b{font-size:15px;line-height:1.25;display:block;margin-bottom:5px}.price{font-size:21px;letter-spacing:-.7px;font-weight:710;color:#c53268}.price del{font-size:13px;color:#a38b98;font-weight:400;margin-left:5px;letter-spacing:0}.offer small{font-size:12px}.primary{display:flex;border-radius:28px;color:#fff;font-size:15px;font-weight:650;background:linear-gradient(110deg,#f2719c,#df467f);width:100%;height:44px;box-shadow:0 5px 10px #e43e7a14}.offer .primary{height:38px;font-size:14px}.offer .meta{margin:3px 1px 0 6px}.offerline{display:flex;gap:5px;align-items:center;justify-content:space-between}
+.composer{padding:11px 13px 28px;background:#fffafd;display:flex;align-items:center;gap:9px;border-top:1px solid #f6e8ed;flex:none}.field{display:flex;align-items:center;padding:0 11px;border:1px solid #f2dfe8;background:#fff;height:44px;flex:1;gap:6px;border-radius:25px;min-width:0}.field input{flex:1;font-size:15px}.field button,.composer>button:first-child{color:#ac7890}.composer>button:first-child svg{width:25px;height:25px}.mic{width:44px;height:44px}.sheetdim{position:absolute;inset:0;background:#3d1c344d;backdrop-filter:blur(3px);z-index:5;display:flex;align-items:flex-end}.sheet{width:100%;background:#fffbfd;border-radius:29px 29px 0 0;padding:12px 19px 35px;position:relative;max-height:92%;overflow:auto}.handle{height:4px;border-radius:6px;background:#ebdbe3;width:40px;margin:0 auto 17px}.close{position:absolute;top:17px;right:17px;background:#f7ecf2;width:30px;height:30px;border-radius:50%;color:#946479}.close svg{width:18px}.sheet h2{font-size:21px;letter-spacing:-.5px;margin:3px 0 12px}.hero{height:273px;background:linear-gradient(140deg,#fce6ed,#fff4f7 54%,#f8dce9);border-radius:20px;position:relative;overflow:hidden;margin:17px 0}.hero img{width:100%;height:100%;filter:drop-shadow(0 8px 8px #7016471e);mix-blend-mode:multiply}.hero .pill{position:absolute;left:12px;top:12px}.hero .stars{font-size:40px;top:110px;right:31px;color:#fffbff}.sheet .price{font-size:26px;margin:5px 0}.sheet .price del{font-size:16px}.sheet .primary{margin-top:16px;height:50px}.info{padding:12px;border-radius:16px;background:#fceff5;font-size:14px;display:flex;gap:10px;align-items:center;margin-top:13px}.info svg{color:#da5786}.sheet .secondary{width:100%;height:39px;color:#be3d70;font-size:14px;font-weight:650;margin-top:5px}.item{padding:16px 14px;margin:12px 0;width:100%;text-align:left}.item .ibox+div{flex:1}.item b{display:block}.profilelogo{width:76px;height:76px;background:#f8d8e6;font-size:25px;margin:27px auto 10px}.toast{position:absolute;inset:auto 18px 98px;z-index:20;background:#57283e;color:white;font-size:14px;padding:12px 16px;text-align:center;border-radius:20px}.hidden{display:none!important}
+
+.admin{width:1200px;height:787px;background:#fffafd;border-radius:26px;box-shadow:0 10px 24px #a95a7d14;display:flex;flex-direction:column;overflow:hidden;font-size:14px;position:relative}.admin header{padding:0 24px;min-height:77px;display:flex;align-items:center;gap:25px;border-bottom:1px solid var(--line);background:#fff}.admin header b{font-size:19px;border-left:1px solid var(--line);padding-left:22px}.admin header .brand{font-size:25px}.admin header .avatar{width:35px;height:35px;font-size:13px}.workspace{display:grid;grid-template-columns:287px 1fr 292px;min-height:0;flex:1}.aside{overflow:auto;scrollbar-width:none;background:#fff;padding:19px 16px}.dialogs{border-right:1px solid var(--line)}.aside h3{font-size:16px;margin:2px 0 15px}.admin .head{height:74px;padding:12px 19px;background:white}.admin .head b{font-size:15px}.admin .head button{font-size:13px;width:auto;padding:0 14px;border:1px solid #f1d8e2;border-radius:12px;gap:6px;color:#99526e;height:35px}.admin .head button svg{width:17px}
+.admin .field{background:#fff9fc;height:40px;border-radius:13px;color:#a4778c}.admin .field svg{width:18px}.admin .field input{font-size:14px}.filters{display:flex;align-items:center;justify-content:space-between;margin:16px 0}.filters button{font-weight:550;font-size:12px;padding:7px 10px;color:#906479;border-radius:13px}.filters button.active{background:#fbe2ed;color:#c5376b}
+.dialog{width:100%;padding:14px 9px;display:flex;text-align:left;gap:9px;border-radius:16px;align-items:center}.dialog.active{background:#fdecf3}.dialog b{font-size:14px;letter-spacing:-.3px}.dialog small{font-size:11px}.dialog .snippet{margin-top:5px;color:#8f7683;font-size:12.5px;max-width:158px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dialog .badge{height:18px;min-width:18px}.dialog .avatar{width:40px;height:40px;font-size:14px}
+.center{min-height:0;overflow:hidden;position:relative}.admin .thread{padding:11px 22px;gap:8px}.admin .bubble{max-width:79%;font-size:14px;padding:10px 13px}.admin .reply{padding:4px 9px}.admin .reply img{height:35px;width:33px}.admin .offer{border-radius:18px 18px 5px 18px;align-self:flex-end;width:322px;padding:11px 13px}.admin .offer .pic{height:73px;width:65px}.admin .offer .row{margin:8px 0}.admin .offer .primary{background:#fdecf3;color:#ca3a73;box-shadow:none;height:33px}.admin .offer small{font-size:12px}.admin .composer{padding:10px 15px 15px;background:white;border-top:0}.admin .composer .field{height:45px}.admin .mic{width:41px;height:41px}.quick{background:#fff;padding:11px 15px 0;gap:9px;border-top:1px solid var(--line)}.quick button{font-size:13px;font-weight:600;padding:7px 11px;border:1px solid var(--line);border-radius:12px;color:#80566c}.quick button:first-child{color:#c73570;background:#fdecf3;border:1px solid #fbe0eb}.quick svg{width:16px;height:16px}.client{border-left:1px solid var(--line);padding:20px}.client .row b{font-size:16px}.client .avatar{width:51px;height:51px;font-size:18px}.metrics{display:flex;text-align:center;border-radius:15px;padding:14px 0;background:#fff2f7;margin-top:18px}.metrics>div{flex:1}.metrics>div+div{border-left:1px solid #efdce6}.metrics strong{font-size:19px;display:block}.client h3{margin:21px 0 13px}.client .panel{border:1px solid #f3e5ec;box-shadow:none;padding:11px;margin:10px 0;text-align:left;display:block;border-radius:16px;width:100%;background:#fffcfe}.client .panel img{height:54px;width:50px;border-radius:10px;object-fit:cover}.client .panel b{font-size:14px;display:block;margin-bottom:3px}.client .panel small{font-size:12px}.label{padding:5px 10px;margin-top:9px;border-radius:8px;display:inline-flex;font-size:12px;font-weight:600;background:#fbe6ef;color:#bc3f72;gap:5px;align-items:center}.label svg{width:16px;height:16px}.client textarea{padding:12px 14px;resize:none;border:1px solid var(--line);background:#fff9f9;border-radius:14px;width:100%;height:72px;font-size:14px;line-height:1.55}.client .link{margin:6px 0}.admin .sheet{max-width:450px;margin:auto;border-radius:26px;padding:16px 23px 26px}.admin .hero{height:190px}.sheet label{font-size:13px;color:#775364;display:block;font-weight:600;margin:12px 0}.sheet input,.sheet select{border:1px solid #ead8e1;display:block;width:100%;padding:12px;background:white;border-radius:12px;margin:6px 0;font-size:15px}.sheet textarea{border:1px solid var(--line);height:70px;padding:12px;width:100%;background:white;border-radius:12px}.admin .sheetdim{align-items:center}
+
+:host{display:block;color-scheme:light;line-height:1.35;--muted:#806776}
+[hidden]{display:none!important}.phone{display:flex;flex-direction:column;height:100%;margin:auto;background:#fff8fb;max-width:680px;position:relative;overflow:hidden}
+.phone>.head{padding-top:calc(10px + var(--safe-t,env(safe-area-inset-top)))}
+.phone .composer,.phone .sheet{padding-bottom:calc(12px + var(--safe-b,env(safe-area-inset-bottom)))}
+.phone .composer input{font-size:16px}.phone .sheet{max-height:calc(98% - var(--safe-t,0px))}
+.phone .thread{gap:12px;padding:15px 13px}.phone .offer{width:312px;padding:14px}.phone .offer .pic{width:85px;height:104px}
+.admin{height:100vh;height:100dvh;width:100%;max-width:1500px;margin:auto;border-radius:0}
+.admin .workspace{grid-template-columns:clamp(280px,24%,330px) minmax(0,1fr) clamp(270px,24%,325px)}
+.admin header{min-height:66px}.admin .thread{gap:7px}.admin .bubble{padding:9px 13px}.admin .sheet{max-height:90%}
+.thread,.sheet,.aside{overscroll-behavior:contain}.thread{scrollbar-width:thin;scrollbar-color:#f0c4d6 transparent}
+.thread>.bubble,.offer,.reply,.client,.head,.dialog,.sheet{overflow-wrap:anywhere}
+.bubble{white-space:pre-wrap}.bubble .meta{white-space:nowrap}.bubble .reply{white-space:normal;width:100%;text-align:left;justify-content:flex-start}
+.thumb,.pic{display:grid;place-items:center;overflow:hidden;flex:none;border-radius:12px;color:#cf6189;background:#fbe7f0}
+.thumb{height:49px;width:47px}.thumb img{height:100%;width:100%;object-fit:cover}.pic{height:82px;width:72px}
+.pic img,.hero img{mix-blend-mode:normal}.hero{display:grid;place-items:center}.hero img{position:absolute;inset:0}.hero .pill{z-index:1}
+.clipimg{width:100%;display:block;max-height:280px;background:#ffeef4;object-fit:contain;border-radius:12px}
+.field input{width:0}.meta.seen{color:#bd2965}.tag{letter-spacing:-.2px}.offer .primary{font-size:13px}
+.bubble .audio{min-width:min(225px,58vw)}.audio .wave{gap:2px;cursor:pointer}.wave i{flex:1;background:#e6adc3}.wave i.on{background:#d53373}
+.bubble .voice-info{display:block}.bubble .audio+.meta{margin-top:-14px}
+.sheet .pick,.quickrow,.choice{width:100%;text-align:left;justify-content:flex-start;padding:12px 8px;border-bottom:1px solid var(--line);border-radius:8px}.pick:hover,.choice:hover,.dialog:hover{background:#fff0f7}
+.quickrow{display:flex;gap:8px;align-items:center}.quickrow input{flex:1}.quickrow button,.link,.close-list,.new{color:var(--rose);font-weight:600}.new{width:100%;background:#ffedf5;padding:11px 8px;border-radius:14px;margin-top:12px}.new svg{width:18px}
+.pick small,.choice small,.label{display:block}.label svg{margin-right:4px}.pic img{border-radius:10px}
+.sheet .results{max-height:36vh;overflow:auto;min-height:80px}.sheet>p,.empty{color:var(--muted);padding:15px 5px}
+.empty{margin:auto;align-self:center;text-align:center;max-width:320px}.empty .avatar{margin:0 auto 15px;width:70px;height:70px}
+.head .avatar img,.empty .avatar img{object-fit:cover}.thread .link{align-self:center;background:white;border-radius:15px;padding:7px 14px}
+.offline{font-size:12px;color:var(--muted)}.toast{max-width:430px;margin:auto;bottom:92px;pointer-events:none}
+.admin a{text-decoration:none}.admin header a{color:var(--rose)}.client .panel{word-break:break-word}
+.admin .dialog b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px}.dialog small{white-space:nowrap}
+.admin .mobile{display:none}.admin .aside h3{margin-top:14px}.client .panel .thumb img{width:100%;height:100%}
+.attachbar{padding:8px 12px;background:#fffcfe;font-size:13px;color:#ab4770;overflow-wrap:anywhere}.attachbar .grow{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+button:disabled{opacity:.55;cursor:default}.primary{flex-shrink:0}.voicebox{background:#fff5fa;padding:14px;border-radius:16px;margin:12px 0}audio{width:100%}.sheet .tag{padding-right:26px}
+.admin .quick{flex-wrap:wrap}.admin .center{min-width:0}.meta svg{flex-shrink:0}
+@media(min-width:1000px){.admin .aside{scrollbar-width:thin}.admin .client .close-list{display:none}}
+@media(max-width:999px){
+.admin .workspace{display:flex}.admin .aside,.admin .center{width:100%}.admin .mobile{display:inline-flex}.admin .client,.admin .center,.admin.selected .dialogs{display:none}
+.admin.selected .center{display:flex}.admin.showcard .client{display:block}.admin.showcard .center{display:none}
+.admin header{gap:11px;min-height:calc(55px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 13px 0}.admin header b{font-size:16px;padding-left:9px}.admin .brand{font-size:19px!important}.admin header .owner{display:none}
+.admin .head{padding:9px 10px;gap:7px;height:auto}.admin .head button{font-size:12px;padding:4px 6px}.admin .head .avatar{display:none}.admin .quick{gap:4px;padding:9px 7px 0}.admin .quick button{padding:7px;font-size:12px}.admin .composer{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+.admin .sheet{max-width:94%}.admin .thread{padding:10px}.admin .field input{font-size:16px}.dialog .snippet{max-width:60vw}
+}
+@media(max-width:410px){.phone .head{gap:7px;padding-left:8px;padding-right:10px}.phone .head b{font-size:14px}.phone .offer{max-width:100%;padding:11px}.phone .thread{padding:12px 10px}.phone .offer .pic{width:71px}.price{font-size:19px}.tag,.offer .tag{font-size:12px}.offer .row{gap:8px}.hero{margin:12px 0;height:32vh}.sheet{padding:12px 14px 23px}.bubble{max-width:92%}.offer .meta{margin-left:3px}.admin .quick svg{display:none}.admin .offer{max-width:100%}}
+
+.em{font-size:25px;padding:8px}.phone .sheet .tag{font-size:12px}.phone .sheet .hero{margin:12px 0}
+.offerline .meta{flex-shrink:0}.admin .offer .tag{font-size:12px}
+.admin .client textarea{display:block}.admin .client .panel{border-radius:16px}
+.bubble .reply{margin-bottom:5px}.bubble .reply .thumb img{height:100%;width:100%;object-fit:cover}
+@media(min-width:1000px){.admin{max-height:1100px}}
+@media(max-width:365px){.admin .head b{font-size:13px}.admin .offer .tag{font-size:11px}.offer .meta{margin-left:2px}.admin header b{font-size:13px}.admin header .brand{font-size:16px!important}}</style></template><script>
+(()=>{
+'use strict';
+const host=document.getElementById('dl-chat'),root=host.attachShadow({mode:'open'});
+const staff=!!host.dataset.csrf,base=staff?'':API_BASE,route=base+'/api/'+(staff?'admin':'me')+'/support/';
+const icons={left:'M15 5l-7 7 7 7',right:'M9 5l7 7-7 7',more:'M5 12h.1M12 12h.1M19 12h.1',bell:'M18 9a6 6 0 0 0-12 0c0 5-2 6-2 8h16c0-2-2-3-2-8M10 20q2 3 4 0',chat:'M21 11.6c0 5-4 8.5-9 8.5a11 11 0 0 1-4-.8L3 21l1.5-4.9A8 8 0 0 1 3 11.6c0-5 4-8.6 9-8.6s9 3.6 9 8.6ZM8 10h8m-8 4h5',box:'M12 2 3 7v10l9 5 9-5V7L12 2Zm0 10L3 7m9 5 9-5m-9 5v10M7.5 4.5l9 5',arrow:'M3 12h17M14 6l6 6-6 6',heart:'M12 21 3.5 12C-2 5 7 0 12 6 17 0 26 5 20.5 12L12 21Z',home:'M2 11 12 2l10 9M5 9v12h5v-7h4v7h5V9',bag:'M4 8h16l-1 13H5L4 8Zm5 1V6a3 3 0 0 1 6 0v3',star:'M12 2l3 6.4 7 1-5 5 1 7-6-3.5-6 3.5 1-7-5-5 7-1z',user:'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21a8 7 0 0 1 16 0',mic:'M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0V6ZM5 11v1a7 7 0 0 0 14 0v-1m-7 8v3',clip:'M19 11 10 20a5 5 0 0 1-7-7L14 2a3.7 3.7 0 0 1 5 5L8 18a2 2 0 1 1-3-3l10-10',smile:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM8 14q4 5 8 0M9 9h.1M15 9h.1',ticks:'M1 12l5 5L16 7m-6 8 3 2 10-10',clock:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 6v6l4 2',gift:'M3 9h18v4H3zM5 13v8h14v-8M12 9v12M12 9Q1 8 6 3q4-3 6 6Zm0 0q11-1 6-6-4-3-6 6Z',close:'M6 6l12 12M6 18 18 6',play:'M7 4v16l13-8Z',search:'M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0ZM16 16l5 5',send:'M21 3 3 10l8 3 3 8 7-18Zm0 0L11 13',truck:'M2 17V5h12v12H8m-5 0H2m12-9h4l4 5v4h-1m-5 0h-2M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Zm12 0a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z',check:'M4 12l5 5L20 6',wheel:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM12 2v8m0 4v8M2 12h8m4 0h8M5 5l6 6m2 2 6 6M5 19l6-6m2-2 6-6',pencil:'M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4'}
+const I=k=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="${k==='more'?3.5:1.75}" d="${icons[k]}"/></svg>`;
+const Q=(q,e=root)=>e.querySelector(q),all=(q,e=root)=>[...e.querySelectorAll(q)];
+const esc=s=>String(s??'').replace(/[<>"'&]/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[k]);
+const money=n=>Number(n).toLocaleString('ru-RU')+' ₽';
+const when=(t,format)=>new Date(t*1000).toLocaleString('ru-RU',format);
+const time=t=>when(t,{hour:'2-digit',minute:'2-digit'});
+const day=t=>when(t,{day:'numeric',month:'long',year:'numeric'});
+const deadline=t=>'До '+when(t,{timeZone:'Europe/Moscow',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+' МСК';
+const btn=(a,t,cl='',key='',label='')=>`<button type="button" class="${cl}" data-a="${a}" data-key="${esc(key)}" ${label?'aria-label="'+esc(label)+'"':''}>${t}</button>`;
+const tag=`<span class="tag">${I('gift')} Персональное предложение</span>`;
+const logo=`<img src="${staff?'/static/':'./'}support-logo.png" alt="">`;
+const pic=(url,cl='thumb')=>`<span class="${cl}">${url?`<img src="${esc(url)}" alt="">`:I('box')}</span>`;
+const avatar=u=>`<span class="avatar" style="background:${['#fbe3ee','#ede5fa','#ddf1ed','#ffe7de','#e9eaff'][Number(u.uid)%5]}">${esc(u.name.split(' ').slice(0,2).map(s=>s[0]).join('').toUpperCase())}</span>`;
+const title=u=>`<div class="grow"><b>${esc(u.name)}</b><br><small>${u.username?'@'+esc(u.username)+' · ':''}ID ${esc(u.uid)}</small></div>`;
+const nonce=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+const badge=n=>n?`<span class="badge">${n>99?'99+':n}</span>`:'';
+let state=null,started=false,timer,toastTimer,modal=0,cleanup,list=[],filter=0,listTime=0,listing=false,lastList='',running=false;
+let background=false;
+function toast(msg){
+ clearTimeout(toastTimer);Q('.toast')?.remove();
+ const d=document.createElement('div');d.className='toast';d.textContent=msg;Q('article')?.append(d);
+ toastTimer=setTimeout(()=>d.remove(),3600)
+}
+function safe(job){Promise.resolve().then(job).catch(e=>{if(e.name!=='AbortError')toast(e.message||'Ошибка соединения')})}
+async function api(action,body,s=state,binary=false,custom=''){
+ const headers=staff?{}:{...sessionHeaders()};
+ const options={cache:'no-store',credentials:staff?'same-origin':'omit',headers};
+ if(body){
+   options.method='POST';
+   if(staff)headers['X-Support-CSRF']=host.dataset.csrf;
+   if(body instanceof FormData)options.body=body;
+   else{headers['Content-Type']='application/json';options.body=JSON.stringify(body)}
+ }
+ const url=custom||route+action+(staff&&s?(action.includes('?')?'&':'?')+'uid='+encodeURIComponent(s.uid):'');
+ const ctl=new AbortController(),timeout=setTimeout(()=>ctl.abort(),body instanceof FormData||binary?70000:20000);
+ const stop=()=>ctl.abort();
+ if(!body)s?.abort.signal.addEventListener('abort',stop,{once:true});
+ try{
+   const res=await fetch(url,{...options,signal:ctl.signal});
+   if(binary&&res.ok)return await res.blob();
+   const d=await res.json().catch(()=>({}));
+   if(!res.ok||!d.ok){
+     const key=d.error;
+     const errors={used_offer:'По этому предложению уже есть заявка',expired_offer:'Предложение истекло',bad_offer:'Недействительное предложение',price_changed:'Цена изменилась. Откройте каталог',product_unavailable:'Товар недоступен',out_of_stock:'Нет в наличии',consent_required:'Примите условия в приложении',too_many_requests:'Слишком много заявок. Попробуйте позже',size_required:'Выберите размер',option_required:'Выберите вариант',option_sold_out:'Вариант закончился',size_sold_out:'Размер закончился',combo_size_sold_out:'Размер закончился',unauthorized:'Войдите заново'};
+     throw new Error(errors[key]|| (res.status===401?'Войдите заново':res.status===413?'Файл слишком большой':key||'Сервер не ответил. Повторите попытку'))
+   }
+   return d
+ }catch(e){
+   if(s?.abort.signal.aborted&&!body)throw new DOMException('Закрыто','AbortError');
+   if(e instanceof TypeError||e.name==='AbortError')throw new Error('Проверьте связь и повторите попытку');
+   throw e
+ }finally{clearTimeout(timeout);s?.abort.signal.removeEventListener('abort',stop)}
+}
+function closeSheet(){
+ modal++;cleanup?.();cleanup=null;Q('.sheetdim')?.remove()
+}
+function sheet(html){
+ closeSheet();
+ Q('article').insertAdjacentHTML('beforeend',`<div class="sheetdim"><section class="sheet" role="dialog" aria-modal="true"><div class="handle"></div>${btn('close',I('close'),'close','','Закрыть')}${html}</section></div>`);
+ return modal
+}
+function showBadge(n){
+ document.querySelectorAll('.dl-count').forEach(el=>{el.hidden=!n;el.textContent=n>99?'99+':n||''})
+}
+function layout(){
+ root.replaceChildren(document.getElementById('dl-chat-style').content.cloneNode(true));
+ const a=document.createElement('article');root.append(a);
+ if(!staff){a.className='phone';return}
+ a.className='admin';a.innerHTML=`<header><a href="/" class="brand">DollieLand<sup>✦</sup></a><div class="row"><b>Сообщения</b><span id="sum"></span></div><div class="grow"></div><div class="owner row"><span class="avatar">${logo}</span><strong>Дарья</strong></div><a href="/">В панель</a></header>
+ <div class="workspace"><aside class="aside dialogs"><div class="field">${I('search')}<input id="filter" placeholder="Поиск по диалогам"></div>
+ ${btn('new',I('pencil')+' Написать клиенту','new')}
+ <div class="filters">${['Все','Новые','Архив'].map((l,i)=>btn('filter',l,'',i)).join('')}</div><div id="list"></div></aside>
+ <div class="center v"><div class="empty">Выберите диалог или напишите клиенту первой</div></div><aside class="aside client"></aside></div>`
+}
+function matches(u,q){return (u.name+' @'+u.username+' '+u.uid).toLowerCase().includes(q.trim().toLowerCase())}
+function drawList(){
+ const q=Q('#filter').value;
+ all('.filters button').forEach((el,i)=>el.classList.toggle('active',i===filter));
+ Q('#sum').innerHTML=badge(list.reduce((v,u)=>v+u.unread,0));
+ Q('#list').innerHTML=list.filter(u=>matches(u,q)&&u.archived===(filter===2)&&(filter!==1||u.unread)).map(u=>btn('select',`${avatar(u)}<div class="grow"><div class="spread"><b>${esc(u.name)}</b><small>${day(u.ts)===day(Date.now()/1000)?time(u.ts):when(u.ts,{day:'2-digit',month:'2-digit'})}</small></div><div class="spread"><span class="snippet">${esc(u.preview)}</span>${badge(u.unread)}</div></div>`,'dialog '+(u.uid===state?.uid?'active':''),u.uid)).join('')||'<small>Диалогов нет. Нажмите «Написать клиенту» для поиска по всей базе.</small>'
+}
+async function inbox(){
+ if(listing)return;listing=true;
+ try{
+  const d=await api('list',null,null);
+  listTime=Date.now();
+  const key=JSON.stringify(d.items);
+  if(lastList!==key){
+    lastList=key;list=d.items;drawList();
+    const u=list.find(x=>x.uid===state?.uid);
+    if(u&&state.user&&state.user.archived!==u.archived){state.user.archived=u.archived;Q('.archive').textContent=u.archived?'Вернуть':'В архив'}
+  }
+ }finally{listing=false}
+}
+function orderRow(o){
+ return btn('order',`<div class="row">${pic(o.photo)}<div><b>${esc(o.title)}</b><small>№ ${esc(o.id)}</small></div></div><span class="label">${I('box')}${esc(o.status)}</span>`,'panel',o.id)
+}
+function sidebar(s){
+ const u=s.user,active=s.orders.filter(o=>!/^доставлен|^получен/i.test(o.status));
+ Q('.client').innerHTML=`${btn('return',I('left')+' Чат','close-list')}<h3>Карточка клиента</h3><div class="row">${avatar(u)}${title(u)}</div>
+ <div class="metrics"><div><strong>${active.length}</strong><small>В работе</small></div><div><strong>${s.orders.length}</strong><small>Всего заказов</small></div></div>
+ <h3>Активные заказы</h3>${active.map(orderRow).join('')||'<small>Нет активных заказов</small>'}
+ <h3>Личная заметка</h3><textarea maxlength="2000" placeholder="Добавить заметку">${esc(u.note)}</textarea><div class="spread"><small>Видна только тебе</small>${btn('note','Сохранить','link')}</div>`
+}
+function composer(){
+ return `${staff?`<div class="row quick">${btn('offer',I('gift')+' Предложение')}${btn('templates',I('chat')+' Шаблоны')}${btn('orders',I('box')+' Заказ')}</div>`:''}
+ <div class="attachbar row" hidden><span class="grow"></span>${btn('detach',I('close'),'','','Убрать вложение')}</div>
+ <form class="composer">${btn('attach',I('clip'),'','','Прикрепить')}<div class="field"><input id="msg" autocomplete="off" maxlength="3000" aria-label="Сообщение" placeholder="${staff?'Ответить клиенту…':'Сообщение…'}">${btn('smile',I('smile'),'','','Эмодзи')}</div><button class="mic" aria-label="Голосовое сообщение">${I('mic')}</button></form>
+ <input type="file" id="upload" accept="image/jpeg,image/png,image/webp,application/pdf" hidden>`
+}
+function dispose(){
+ closeSheet();
+ if(!state)return;
+ state.abort.abort();state.photos?.disconnect();state.audio?.pause();
+ for(const url of state.urls.values())URL.revokeObjectURL(url);
+ state=null
+}
+function back(){
+ if(host.hidden)return false;
+ if(Q('.sheetdim')){closeSheet();return true}
+ if(staff){if(Q('.showcard'))Q('.admin').classList.remove('showcard');else Q('.admin').classList.remove('selected');return true}
+ if(state?.busy){toast('Отправляем сообщение…');return true}
+ dispose();root.replaceChildren();host.hidden=true;document.documentElement.classList.remove('dl-chatting');syncBackButton();return true
+}
+function fit(){
+ if(host.hidden)return;
+ const v=window.visualViewport;
+ if(!staff){host.style.height=(v?.height||innerHeight)+'px';host.style.top=(v?.offsetTop||0)+'px'}
+ else if(Q('article'))Q('article').style.height=(v?.height||innerHeight)+'px';
+ if(state?.bottom)end()
+}
+function end(){const t=Q('.thread');if(t)t.scrollTop=t.scrollHeight}
+function select(uid,oid){
+ if(state?.busy){toast('Дождитесь отправки');return}
+ if(staff&&state?.user&&Q('.client textarea')?.value!==state.user.note&&!confirm('Заметка не сохранена. Перейти без сохранения?'))return;
+ dispose();
+ const s=state={uid,orders:[],urls:new Map(),messages:new Map(),abort:new AbortController(),oid:oid||'',bottom:true,last:0,read:0};
+ if(staff){Q('.admin').classList.add('selected');Q('.admin').classList.remove('showcard');Q('.client').innerHTML='';drawList()}
+ else{
+   host.hidden=false;layout();document.documentElement.classList.add('dl-chatting');fit();syncBackButton()
+ }
+ const area=Q(staff?'.center':'.phone');
+ area.innerHTML=`<div class="head">${btn('back',I('left'),staff?'mobile':'','','Назад')}<span class="avatar">${staff?'':logo}</span><div class="grow"><b>${staff?'Загрузка…':'Поддержка DollieLand'}</b><div class="offline" id="online"></div></div>${staff?btn('info',I('user'),'mobile','','Клиент')+btn('archive','В архив','archive'):btn('attach',I('more'),'','','Ещё')}</div>
+ <div class="thread chat-bg" role="log"><div class="empty">Загружаем переписку…</div></div>`;
+ safe(()=>sync(s))
+}
+function summary(o){
+ return `<div class="row">${pic(o.photo,'pic')}<div><b>${esc(o.name)}</b>${price(o)}<small>${deadline(o.expires)}</small></div></div>`
+}
+function price(o){return `<div class="price">${money(o.price)} <del>${money(o.original)}</del></div>`}
+function message(m){
+ const mine=m.staff===staff;
+ const meta=`<span class="meta">${time(m.ts)}${mine?I('check'):''}</span>`;
+ if(m.offer)return `<div class="offer" data-id="${m.id}" data-a="deal" data-key="${m.id}"><div class="offerline">${tag}${meta}</div>${summary(m.offer)}<button class="primary">${m.offer.expires<=Date.now()/1000?'Срок истёк':staff?'Открыть карточку':'Смотреть предложение'} ${I('arrow')}</button></div>`;
+ const o=m.order;
+ let body=o?btn('order',`${pic(o.photo)}<div class="grow"><b>Заказ № ${esc(o.id)}</b><small>${esc(o.title)}</small></div>`,'reply',o.id):m.kind==='order'?'<small>Заказ недоступен</small>':'';
+ if(m.kind==='photo')body+=btn('photo',`<img class="clipimg" data-photo="${m.id}" alt="Фотография" style="width:210px;height:176px">`,'',m.id);
+ if(m.kind==='file')body+=btn('pdf',I('clip')+esc(m.filename),'link',m.id);
+ if(m.kind==='voice')body+=`<div class="audio">${btn('play',I('play'),'play',m.id,'Голосовое сообщение')}<div class="grow"><div class="wave">${[4,8,12,17,8,11,21,24,17,8,4,9,16,12,20,13,9,6,12,19,23,11,13,8,4,13,20,16,9,6,10,14,9,4,8,5].map(x=>`<i style="height:${x}px"></i>`).join('')}</div><div class="voice-info">${m.seconds?Math.floor(m.seconds/60)+':'+String(m.seconds%60).padStart(2,'0'):'Голосовое'}</div></div></div>`;
+ return `<div data-id="${m.id}" class="bubble ${mine?'out':''}">${body}${m.text&&body&&!o?'<br>':''}${esc(m.text)}${meta}</div>`
+}
+async function blob(s,id){
+ if(!s.urls.has(+id)){
+   const data=await api('file/'+id,null,s,true);
+   if(s!==state)throw new DOMException('Закрыто','AbortError');
+   if(!s.urls.has(+id))s.urls.set(+id,URL.createObjectURL(data))
+ }
+ return s.urls.get(+id)
+}
+function batch(s,d,older=false){
+ const t=Q('.thread'),h=t.scrollHeight,atEnd=s.bottom;
+ if(older)Q('.earlier')?.remove();
+ if(d.items.length)t.querySelector('.empty')?.remove();
+ let html='',prev=older?null:s.day;
+ for(const m of d.items){
+   if(s.messages.has(m.id))continue;
+   const date=day(m.ts);
+   if(prev!==date)html+=`<div class="today">${date===day(Date.now()/1000)?'Сегодня':date}</div>`;
+   prev=date;s.messages.set(m.id,m);s.last=Math.max(s.last,m.id);s.first=Math.min(s.first||m.id,m.id);
+   html+=message(m)
+ }
+ if(!older)s.day=prev;
+ if(older&&d.items.length&&day(s.messages.get(+Q('[data-id]',t).dataset.id).ts)===prev)Q('.today',t)?.remove();
+ if(html)t.insertAdjacentHTML(older?'afterbegin':'beforeend',html);
+ if((older||!s.ready)&&d.more)t.insertAdjacentHTML('afterbegin',btn('earlier','Загрузить предыдущие','link earlier'));
+ if(html){
+   const load=el=>safe(async()=>{el.src=await blob(s,el.dataset.photo)});
+   if(!s.photos&&window.IntersectionObserver)s.photos=new IntersectionObserver(entries=>{
+     for(const e of entries)if(e.isIntersecting&&s===state){s.photos.unobserve(e.target);load(e.target)}
+   },{root:t,rootMargin:'220px'});
+   for(const el of all('[data-photo]:not([data-wait])',t)){
+     el.dataset.wait='1';if(s.photos)s.photos.observe(el);else load(el)
+   }
+ }
+ if(older)t.scrollTop+=t.scrollHeight-h;
+ else if(atEnd||!s.ready)end();
+ for(const el of all('.out,.offer',t)){
+   if(!staff&&el.classList.contains('offer'))continue;
+   const mark=Q('.meta',el);
+   if(+el.dataset.id<=d.seen&&!mark.classList.contains('seen')){
+    mark.classList.add('seen');mark.title='Прочитано';Q('svg',mark).outerHTML=I('ticks')
+   }
+ }
+}
+
+async function sync(s){
+ if(s!==state||!s||s.loading)return;
+ s.loading=true;
+ try{
+  const d=await api('thread?after='+s.last+(s.ready?'&poll=1':''),null,s);
+  if(s!==state)return;
+  const t=Q('.thread');
+  if(!s.ready){
+   s.orders=d.orders;s.user=d.user;
+   if(staff){
+    Q('.head .avatar').outerHTML=avatar(s.user);Q('.head b').textContent=s.user.name;
+    Q('.archive').textContent=s.user.archived?'Вернуть':'В архив';sidebar(s)
+   }
+   t.innerHTML=`<div class="empty"><div class="avatar">${logo}</div>${staff?'Начните диалог с клиентом':'Задайте вопрос или прикрепите заказ. Ответ появится здесь.'}</div>`;
+   t.insertAdjacentHTML('afterend',composer());
+   t.addEventListener('scroll',()=>{s.bottom=t.scrollHeight-t.clientHeight-t.scrollTop<65},{passive:true});
+   if(s.oid&&!s.orders.some(o=>o.id===s.oid))s.oid='';
+   controls()
+  }
+  Q('#online').textContent=d.online?'В сети':staff?'Не в сети':'Ответим в этом чате';
+  Q('#online').className=d.online?'online-text':'offline';
+  Q('.head .avatar').classList.toggle('online',d.online);
+  batch(s,d);s.ready=true;
+  if(s.bottom&&s.last&&!Q('.sheetdim')&&!document.hidden&&(!staff||!matchMedia('(max-width:999px)').matches||Q('.selected:not(.showcard)'))&&(s.read<s.last||Date.now()-s.heartbeat>30000)){
+   const mid=s.last;
+   await api('read',{id:mid},s);
+   if(s!==state)return;
+   if(s.read!==mid){
+     listTime=0;
+     if(!staff)showBadge(0);
+     else{const current=list.find(u=>u.uid===s.uid);if(current&&current.id<=mid){current.unread=0;lastList='';drawList()}}
+   }
+   s.read=mid;s.heartbeat=Date.now()
+  }
+ }catch(e){
+  if(s!==state)return;
+  if(!s.ready)Q('.thread').innerHTML=`<div class="empty">${esc(e.message)}<br>${btn('retry','Повторить','link')}</div>`;
+  else{Q('#online').textContent='Нет связи · повторяем';Q('.head .avatar').classList.remove('online')}
+ }finally{s.loading=false;if(s===state&&s.again){s.again=false;safe(()=>sync(s))}}
+}
+function controls(){
+ const s=state;
+ if(!s||!Q('#msg'))return;
+ const bar=Q('.attachbar'),o=s.orders.find(o=>o.id===s.oid);
+ const name=[o?'Заказ № '+o.id:'',s.file?(s.voice?'Голосовое сообщение':s.file.name):''].filter(Boolean).join(' · ');
+ bar.hidden=!name;Q('.grow',bar).textContent=name;
+ const send=name||Q('#msg').value.trim(),button=Q('.mic');
+ button.innerHTML=I(send?'send':'mic');button.ariaLabel=send?'Отправить':'Голосовое сообщение';
+ all('.composer button,.composer input,.attachbar button,.quick button').forEach(el=>el.disabled=!!s.busy)
+}
+function put(t){
+ closeSheet();const inp=Q('#msg');inp.value=t;inp.focus();controls()
+}
+async function send(s,extra){
+ if(!s?.ready||s.busy)return;
+ const text=Q('#msg').value.trim();
+ if(!extra&&!text&&!s.oid&&!s.file)return record(s);
+ const fields=extra||{text,order:s.oid||''};
+ const signature=JSON.stringify(fields)+(extra?'':s.fileKey||'');
+ if(s.previous!==signature){s.previous=signature;s.nonce=nonce()}
+ const f=new FormData();
+ Object.entries({...fields,nonce:s.nonce}).forEach(([k,v])=>f.append(k,v));
+ if(!extra&&s.file){f.append('file',s.file,s.file.name||'voice');if(s.voice){f.append('voice','1');f.append('seconds',String(s.seconds||0))}}
+ s.busy=true;controls();
+ try{
+   await api('send',f,s);
+   if(state!==s)return;
+   if(extra)closeSheet();
+   else{Q('#msg').value='';s.oid='';s.file=null;s.voice=false;s.fileKey=''}
+   s.previous=null;s.bottom=true;end();listTime=0;
+   if(s.loading)s.again=true;else await sync(s);
+   if(staff)safe(inbox)
+ }finally{if(s===state){s.busy=false;controls()}}
+}
+async function record(s){
+ if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return toast('Голосовые доступны в браузере с поддержкой микрофона и HTTPS');
+ const key=sheet('<h2>Голосовое сообщение</h2><p>Разрешите доступ к микрофону</p>');
+ let stream;
+ try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}
+ catch(e){if(key===modal){closeSheet();toast('Нет доступа к микрофону. Проверьте разрешения браузера')}return}
+ const stop=()=>stream.getTracks().forEach(t=>t.stop());
+ if(key!==modal){stop();return}
+ let interval,rec,src;
+ cleanup=()=>{clearInterval(interval);if(rec?.state==='recording')rec.stop();stop();if(src)URL.revokeObjectURL(src)};
+ try{
+  const mimeType=['audio/mp4','audio/webm;codecs=opus','audio/ogg;codecs=opus'].find(x=>MediaRecorder.isTypeSupported(x));
+  rec=new MediaRecorder(stream,{...(mimeType?{mimeType}:{}),audioBitsPerSecond:64000});
+  const chunks=[],start=Date.now();
+  rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  rec.onerror=()=>{if(key===modal){closeSheet();toast('Ошибка записи')}};
+  rec.onstop=()=>{
+    stop();clearInterval(interval);if(key!==modal)return;
+    const blob=new Blob(chunks,{type:rec.mimeType||mimeType});
+    if(!blob.size||blob.size>8388608){closeSheet();toast('Не удалось сохранить запись');return}
+    const seconds=Math.max(1,Math.round((Date.now()-start)/1000));
+    src=URL.createObjectURL(blob);
+    Q('.voicebox').innerHTML=`<audio controls src="${src}"></audio><button class="primary">Прикрепить запись</button>`;
+    Q('.voicebox button').onclick=()=>{s.file=blob;s.fileKey=nonce();s.voice=true;s.seconds=seconds;closeSheet();controls()}
+  };
+  Q('.sheet p').outerHTML='<div class="voicebox"><b>Запись · до 2 минут</b><button class="primary">Стоп</button></div>';
+  Q('.voicebox button').onclick=()=>{if(rec.state==='recording')rec.stop()};
+  rec.start();
+  interval=setInterval(()=>{const n=Math.floor((Date.now()-start)/1000);if(n>=120&&rec.state==='recording')rec.stop();else if(key===modal)Q('.voicebox b').textContent='Запись · '+n+' с'},400)
+ }catch(e){closeSheet();toast('Запись недоступна на этом устройстве')}
+}
+async function play(s,el,id){
+ let a=s.audio;
+ if(s.playing!==id){
+  if(a){a.pause();a.removeAttribute('src');a.load();URL.revokeObjectURL(s.urls.get(+s.playing));s.urls.delete(+s.playing)}
+  s.playing=null;const url=await blob(s,id);s.audio?.pause();
+  a=s.audio=new Audio(url);s.playing=id;
+  const box=el.closest('.audio'),bars=all('i',box);
+  a.ontimeupdate=()=>{const t=Math.floor(a.currentTime);Q('.voice-info',box).textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');bars.forEach((v,i)=>v.classList.toggle('on',i/bars.length<a.currentTime/a.duration))};
+  a.onplay=()=>el.textContent='Ⅱ';a.onpause=()=>el.innerHTML=I('play')
+ }
+ if(!a.paused)return a.pause();
+ try{await a.play()}catch{toast('Браузер не поддерживает эту запись')}
+}
+async function picker(products){
+ const s=state,key=sheet(`<h2>${products?'Персональное предложение':'Написать клиенту'}</h2><input placeholder="${products?'Название товара':'Имя, @username или Telegram ID'}" id="query"><div class="results">Загрузка…</div>`);
+ const query=Q('#query');query.focus();
+ let items;
+ try{({items}=await api(products?'products':'users',null,products?s:null))}
+ catch(e){if(key===modal)Q('.results').textContent=e.message;return}
+ if(key!==modal)return;
+ function draw(){
+  const q=query.value.trim().toLowerCase();
+  const found=items.filter(u=>products?String(u.name).toLowerCase().includes(q):matches(u,q)).slice(0,80);
+  Q('.results').innerHTML=found.map((u,i)=>btn(products?'choose':'select',products?
+   `${pic(u.photo)}<div class="grow">${esc(u.name)}<br><b>${money(u.price)}</b></div>`:avatar(u)+title(u),'pick',products?i:u.uid)).join('')||'<p>Ничего не найдено</p>';
+  if(products)s.products=found
+ }
+ query.oninput=draw;draw()
+}
+function choose(s,p){
+ sheet(`<h2>Личное предложение</h2><small>Только для клиента · ${esc(s.user.name)}</small>
+ <form id="dealform"><label>Товар из каталога</label>${btn('offer',pic(p.photo,'pic')+`<div class="grow">${esc(p.name)}<br><small>В каталоге · ${money(p.price)}</small></div>`+I('right'),'pick')}
+ <label>Персональная цена, ₽<input name="cash" required type="number" min="1" max="${p.price-1}"></label>
+ <label>Срок действия по Москве<select name="until"><option value="tomorrow">До завтра, 18:00</option><option value="today">До конца дня</option><option value="48h">На 48 часов</option></select></label>
+ <button class="primary">${I('send')} Отправить в чат</button></form>`);
+ Q('#dealform').onsubmit=e=>{
+   e.preventDefault();const f=e.target,b=Q('.primary',f);b.disabled=true;
+   safe(()=>send(s,{product:p.pid,price:f.cash.value,until:f.until.value}).finally(()=>b.disabled=false))
+ }
+}
+async function deal(s,id){
+ const key=sheet('<p>Проверяем предложение…</p>');
+ let info;
+ try{info=await api('offer?id='+id,null,s)}catch(e){if(key===modal)Q('.sheet p').textContent=e.message;return}
+ const {offer:o,product:p,status}=info;
+ if(key!==modal)return;
+ const groups=[];
+ if(p.size_groups?.length)groups.push(...p.size_groups.map(g=>({...g,field:'selected_sizes'})));
+ else if(p.size_options?.length)groups.push({label:'Размер',options:p.size_options,field:'selected_size'});
+ groups.push(...(p.option_groups||[]).map(g=>({...g,field:'selected_options'})));
+ sheet(`${tag}<div class="hero">${o.photo?`<img src="${esc(o.photo)}" alt="">`:I('gift')}<span class="pill">−${Math.round(100-o.price*100/o.original)}%</span></div>
+ <h2>${esc(o.name)}</h2>${price(o)}<small>${esc(p.short_description||'')}</small>
+ <div class="info">${I('clock')}<div>${staff?'Личная цена':'Цена только для тебя'}<br><b>${esc(status||deadline(o.expires))}</b></div></div>
+ ${staff?'':(!status?btn('checkout','Оформить заказ · '+money(o.price),'primary'):'')+btn('question',I('chat')+' Задать вопрос','secondary',id)}`);
+ const checkout=Q('[data-a="checkout"]');
+ if(!checkout)return;
+ checkout.onclick=()=>{
+  sheet(`<h2>Заявка на заказ</h2>${summary(o)}<form id="checkout">
+  ${groups.map(g=>`<label>${esc(g.label)}<select required><option value="">Выберите</option>${g.options.map(x=>`<option value="${esc(x.value)}" ${x.available?'':'disabled'}>${esc(x.value)}${x.available?'':' · нет в наличии'}</option>`).join('')}</select></label>`).join('')}
+  <label>Комментарий<textarea placeholder="Необязательно" maxlength="300"></textarea></label>
+  <small>1 шт. Персональная цена без списания Dollies. После заявки мы свяжемся с вами для уточнения деталей.</small>
+  <button class="primary">Отправить заявку · ${money(o.price)}</button></form>`);
+  const k=modal;
+  Q('#checkout').onsubmit=e=>{
+    e.preventDefault();const f=e.target,b=Q('button',f);if(b.disabled)return;
+    const body={product_id:o.pid,quantity:1,support_offer_id:+id,comment:Q('textarea',f).value,selected_sizes:{},selected_options:{}};
+    all('select',f).forEach((el,i)=>{const g=groups[i];if(g.field==='selected_size')body.selected_size=el.value;else body[g.field][g.key]=el.value});
+    b.disabled=true;
+    safe(async()=>{try{
+      const d=await api('',body,s,false,base+'/api/catalog/requests');
+      if(k===modal)sheet(`<h2>Заявка № ${esc(d.request.id)} отправлена</h2>${summary(o)}${btn('close','Вернуться в чат','primary')}`)
+    }finally{b.disabled=false}})
+  }
+ }
+}
+
+async function click(el){
+ const {a,key}=el.dataset,s=state;
+ switch(a){
+ case 'new':return picker(false);
+ case 'select':return select(key);
+ case 'filter':filter=+key;return drawList();
+ case 'close':return closeSheet();
+ case 'back':return back();
+ case 'retry':return sync(s);
+ case 'info':Q('.admin').classList.add('showcard');return;
+ case 'return':Q('.admin').classList.remove('showcard');return;
+ case 'note':{
+   const note=Q('.client textarea').value,d=await api('note',{note,ver:s.user.ver},s);
+   s.user.ver=d.ver;s.user.note=note;if(state===s)toast('Заметка сохранена');return
+ }
+ case 'archive':{
+   if(!s?.user)return;
+   const archived=!s.user.archived;
+   await api('archive',{archived},s);
+   if(s===state){s.user.archived=archived;el.textContent=archived?'Вернуть':'В архив';filter=archived?2:0;await inbox();drawList()}return
+ }
+ case 'earlier':{
+   el.disabled=true;
+   try{const d=await api('thread?before='+s.first,null,s);if(state===s)batch(s,d,true)}finally{el.disabled=false}
+   return
+ }
+ case 'offer':return picker(true);
+ case 'choose':return choose(s,s.products[+key]);
+ case 'deal':return deal(s,key);
+ case 'question':{
+   const o=s.messages.get(+key).offer;return put('Подскажите, пожалуйста, по предложению «'+o.name+'» за '+money(o.price)+'. ')
+ }
+ case 'templates':return sheet('<h2>Быстрые ответы</h2>'+['Здравствуйте! Чем могу помочь?','Сейчас проверю статус вашего заказа ♡','Пришлите, пожалуйста, фото коробки.','Ваша посылка уже на складе в Москве 💗'].map(t=>btn('answer',t,'choice')).join(''));
+ case 'answer':return put(el.textContent);
+ case 'smile':return sheet('<h2>Эмодзи</h2>'+Array.from('💗💖💕🌸🎁🧸🥰😍✨😊❤️🙏👍').filter(t=>t!=='️').map(t=>btn('emoji',t,'em')).join(''));
+ case 'emoji':return put(Q('#msg').value+el.textContent);
+ case 'attach':case 'orders':
+   if(!s.ready)return;
+   return sheet(`<h2>Прикрепить к сообщению</h2>${a==='attach'?btn('upload',I('clip')+' Фото или PDF до 8 МБ','choice'):''}<div class="client" style="border:0;padding:0"><h3>Заказы</h3>${s.orders.map(orderRow).join('')||'<small>Нет заказов</small>'}</div>`);
+ case 'order':{
+   const o=s.orders.find(x=>x.id===key)||Array.from(s.messages.values()).find(m=>m.order?.id===key)?.order;
+   if(!o)return;
+   return sheet(`<h2>Заказ № ${esc(o.id)}</h2>${o.photo?pic(o.photo,'hero'):''}<h2>${esc(o.title)}</h2><div class="info">${I('box')}${esc(o.status)}</div><p>${esc(o.eta)}</p>${btn('linkorder','Обсудить в чате','primary',key)}`)
+ }
+ case 'linkorder':s.oid=key;closeSheet();Q('.admin')?.classList.remove('showcard');Q('#msg').focus();return controls();
+ case 'upload':closeSheet();Q('#upload').click();return;
+ case 'detach':s.oid='';s.file=null;s.voice=false;s.fileKey='';return controls();
+ case 'play':return play(s,el,key);
+ case 'photo':{
+  const k=sheet('<p>Открываем фото…</p>'),url=await blob(s,key);
+  if(k===modal)sheet(`<img src="${url}" alt="Фотография" style="width:100%;max-height:70vh">`);return
+ }
+ case 'pdf':{
+  const url=await blob(s,key),a=document.createElement('a');a.href=url;a.download=s.messages.get(+key).filename;a.click();return
+ }
+ }
+}
+root.addEventListener('click',e=>{
+ if(e.target.classList.contains('sheetdim'))return closeSheet();
+ const el=e.target.closest('[data-a]');
+ if(el)safe(()=>click(el))
+});
+root.addEventListener('input',e=>{if(e.target.id==='filter')drawList();if(e.target.id==='msg')controls()});
+root.addEventListener('change',e=>{
+ if(e.target.id!=='upload')return;
+ const f=e.target.files[0];e.target.value='';if(!f)return;
+ if(f.size>8388608)return toast('Максимальный размер файла 8 МБ');
+ state.file=f;state.voice=false;state.fileKey=nonce();controls()
+});
+root.addEventListener('submit',e=>{e.preventDefault();if(e.target.matches('.composer'))safe(()=>send(state))});
+async function tick(){
+ clearTimeout(timer);
+ if(document.hidden||background||running)return;
+ running=true;
+ try{
+   if(staff&&Date.now()-listTime>5000)safe(inbox);
+   if(state)await sync(state);
+   else if(!staff){const d=await api('badge');if(!state)showBadge(d.unread)}
+ } catch(e){} finally{
+   running=false;
+   if(!document.hidden&&!background)timer=setTimeout(tick,state?3500:staff?6000:22000)
+ }
+}
+function start(){
+ if(started||(!staff&&!userId))return;started=true;
+ const params=new URLSearchParams(location.search);
+ if(staff){
+   layout();fit();
+   safe(async()=>{
+    await inbox();
+    const uid=params.get('uid')||(!matchMedia('(max-width:999px)').matches&&list.find(u=>!u.archived)?.uid);
+    if(uid&&!state&&!Q('.sheetdim'))select(uid)
+   })
+ }else if(params.get('support')==='1')select(String(userId));
+ if(!staff&&!state&&Number.isInteger(window.__dlChatCount))timer=setTimeout(tick,22000);else tick();
+ window.visualViewport?.addEventListener('resize',fit);
+ window.visualViewport?.addEventListener('scroll',fit);
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!host.hidden)back()});
+ document.addEventListener('visibilitychange',()=>{
+   if(document.hidden){clearTimeout(timer);state?.audio?.pause();if(cleanup)closeSheet()}
+   else tick()
+ });
+ window.addEventListener('pagehide',()=>{background=true;clearTimeout(timer);state?.audio?.pause();if(cleanup)closeSheet()});
+ window.addEventListener('pageshow',()=>{if(background){background=false;tick()}})
+}
+if(staff)start();
+else{
+ window.DLSupport={start,open(oid){
+   if(!userId||!consentAccepted)return showToast('Сначала войдите в приложение');
+   start();select(String(userId),oid);tick()
+ },back,active:()=>!host.hidden};
+ if(window.__supportReady)start()
+}
+})();
+</script></body>
 </html>
