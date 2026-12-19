@@ -9162,6 +9162,7 @@ window.addEventListener('unhandledrejection', (e) => {
     box-shadow: 0 10px 28px rgba(0, 0, 0, .45);
   }
 </style>
+<style>html.dl-typing .bottom-nav{display:none!important}</style>
 <script id="dl-typing-fix-js">
 (function () {
   const root = document.documentElement;
@@ -9175,7 +9176,7 @@ window.addEventListener('unhandledrejection', (e) => {
     frame = requestAnimationFrame(() => {
       frame = 0;
       const covered = Math.max(0, Math.round(root.clientHeight - viewport.height - viewport.offsetTop));
-      const shift = Math.abs(viewport.scale - 1) < .01 && root.classList.contains('dl-typing') ? -covered : 0;
+      const shift = 0; // панель при вводе скрывается, а не двигается
       const value = shift + 'px';
       if (nav.style.getPropertyValue('--nav-shift') !== value) nav.style.setProperty('--nav-shift', value);
     });
@@ -9184,6 +9185,7 @@ window.addEventListener('unhandledrejection', (e) => {
   function onViewportResize() {
     positionNav();
     clearTimeout(revealTimer);
+    return; // iOS/Android сами прокручивают поле над клавиатурой
     const input = document.activeElement;
     if (!input?.closest('#tab-orders, #tab-catalog') || !isTypingField(input)) return;
     // Дожидаемся окончания движения клавиатуры, чтобы прокрутить поле только один раз.
