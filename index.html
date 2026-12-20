@@ -2491,6 +2491,11 @@ try {
         <span class="label">Уведомления</span>
         <svg class="icon chev"><use href="#icon-chevron-right"/></svg>
       </button>
+      <button class="menu-item" id="profile-delivery" onclick="openDelivery()">
+        <svg class="icon"><use href="#icon-map-pin"/></svg>
+        <span class="label">Данные для доставки</span>
+        <svg class="icon chev"><use href="#icon-chevron-right"/></svg>
+      </button>
       <button class="menu-item" onclick="openPrivacySheet()">
         <svg class="icon"><use href="#icon-shield"/></svg>
         <span class="label">Конфиденциальность</span>
@@ -2833,6 +2838,16 @@ try {
   </div>
 </div>
 
+<div class="bottom-sheet" id="sheet-delivery" role="dialog" aria-labelledby="dl-ship-heading">
+  <div class="sheet-handle-area"><div class="sheet-handle"></div></div>
+  <div class="sheet-content">
+    <div class="sheet-header">
+      <h2 id="dl-ship-heading">Данные для доставки</h2>
+      <button class="sheet-close-btn" type="button" onclick="closeSheet()" aria-label="Закрыть"><svg class="icon"><use href="#icon-x"/></svg></button>
+    </div>
+    <div id="dl-ship-body"></div>
+  </div>
+</div>
 <div class="bottom-sheet" id="sheet-contact">
   <div class="sheet-handle-area"><div class="sheet-handle"></div></div>
   <div class="sheet-content">
@@ -3483,6 +3498,7 @@ function openSheet(id) {
   const sheetEl = document.getElementById('sheet-' + id);
   if (!sheetEl) return;
   if (currentOpenSheetId === id) return;
+  if (currentOpenSheetId === 'delivery') resetDelivery();
   if (currentOpenSheetId === 'review') resetReviewPhotos();
   document.querySelectorAll('.bottom-sheet.open').forEach(s => {
     s.classList.remove('open');
@@ -3503,6 +3519,7 @@ function resetSheetGeometry(sheetEl) {
 }
 
 function closeSheet() {
+  if (currentOpenSheetId === 'delivery') resetDelivery();
   if (currentOpenSheetId === 'review') resetReviewPhotos();
   document.querySelectorAll('.bottom-sheet.open').forEach(s => {
     s.classList.remove('open');
@@ -3555,6 +3572,152 @@ function setupSheetDrag(sheetEl) {
   handleArea.addEventListener('touchcancel', () => { dragging = false; sheetEl.classList.remove('dragging'); sheetEl.style.transform = ''; sheetEl.style.maxHeight = ''; });
 }
 document.querySelectorAll('.bottom-sheet').forEach(s => setupSheetDrag(s));
+
+/* Delivery details are requested only when this sheet is open. */
+let deliverySession=null;
+document.getElementById('dl-ship-body').addEventListener('toggle',event=>{
+  const item=event.target;
+  if(!item.matches('.ship-detail[open]'))return;
+  requestAnimationFrame(()=>{
+    if(!item.isConnected||!item.open)return;
+    const panel=document.getElementById('sheet-delivery');
+    const extra=item.querySelector('.ship-explanation').getBoundingClientRect().bottom-panel.getBoundingClientRect().bottom+10;
+    if(extra>0)panel.scrollBy({top:extra,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
+  })
+},true);
+function resetDelivery(){
+  deliverySession?.request.abort();
+  deliverySession=null;
+  document.getElementById('dl-ship-body').replaceChildren()
+}
+function deliveryAction(order){
+  const locked=order.delivery_locked??(matchStep(order.status)>=2);
+  const title=locked?'Данные для доставки':order.delivery_saved?'Изменить данные доставки':'Указать адрес доставки заранее';
+  const subtitle=locked?'Изменить данные можно только через поддержку':order.delivery_saved?'Адрес сохранён для этого заказа':'Так мы быстрее передадим посылку в ПВЗ';
+  return `<button type="button" class="op-card op-delivery" onclick="openDelivery(this.closest('#order-page').dataset.orderId)">
+    <span class="ship-pin"><svg class="icon"><use href="#icon-map-pin"/></svg></span>
+    <span><b>${title}</b><small>${subtitle}</small></span><svg class="icon"><use href="#icon-chevron-right"/></svg></button>`
+}
+function refreshDeliveryButton(id,fields){
+  const order=ordersCache.find(item=>String(item.id)===id);
+  if(!order)return;
+  Object.assign(order,fields);
+  const page=document.getElementById('order-page');
+  if(page?.dataset.orderId===id){
+    const current=page.querySelector('.op-delivery');
+    if(current)current.outerHTML=deliveryAction(order)
+  }
+}
+async function openDelivery(orderId='',fromProfile=false){
+  const id=String(orderId);
+  resetDelivery();
+  const s=deliverySession={id,request:new AbortController()};
+  const box=document.getElementById('dl-ship-body');
+  document.getElementById('dl-ship-heading').textContent=id?'Доставка · заказ № '+id:'Данные для доставки';
+  openSheet('delivery');
+  document.getElementById('sheet-delivery').scrollTop=0;
+  const estimate=ordersCache.find(o=>id&&String(o.id)===id);
+  const short=estimate&&(estimate.delivery_locked??(matchStep(estimate.status)>=2));
+  box.innerHTML=`<div class="ship-loading ${short?'short':''}" role="status"><p class="ship-note">Проверяем данные…</p>${'<i aria-hidden="true"></i>'.repeat(short?3:6)}</div>`;
+  const timeout=setTimeout(()=>s.request.abort(),14000);
+  let d;
+  try{
+    const res=await fetch(API_BASE+'/api/me/delivery'+(id?'?order_id='+encodeURIComponent(id):''),{
+      cache:'no-store',headers:sessionHeaders(),signal:s.request.signal
+    });
+    d=await res.json();
+    if(s!==deliverySession)return;
+    if(!res.ok||!d?.ok||(id?d.order_id!==id:!Array.isArray(d.orders)))throw new Error()
+  }catch{
+    if(s!==deliverySession)return;
+    box.textContent=d?.error||'Не удалось проверить данные. Проверьте соединение.';
+    const retry=document.createElement('button');retry.className='ship-use';retry.textContent='Попробовать снова';
+    retry.onclick=()=>openDelivery(id,fromProfile);box.append(retry);return
+  }finally{clearTimeout(timeout)}
+  const profile=d.profile,a=id?d.address:profile;
+  if(id)refreshDeliveryButton(id,{delivery_saved:!!a,delivery_locked:d.locked});
+  const icon=name=>`<svg class="icon"><use href="#icon-${name}"/></svg>`;
+  const payment=`<div class="ship-notice ship-fee">${icon('package')}<div><strong>Доставка до ПВЗ оплачивается отдельно</strong>Мы рассчитаем стоимость и напишем вам, сколько и как оплатить.</div></div>`;
+  const disclosure=(cls,symbol,title,text)=>`<details class="ship-detail ${cls}">
+    <summary>${icon(symbol)}<span>${title}</span>${icon('chevron-down')}</summary>
+    <div class="ship-explanation">${text}</div>
+  </details>`;
+  const hints=`<div class="ship-hints">
+    ${disclosure('ship-accuracy','alert-circle','Проверьте город, ПВЗ, ФИО и телефон','Вы отвечаете за точность указанных данных. Если из-за ошибки в них потребуется возврат, переадресация или повторная отправка, вы оплачиваете фактические расходы.')}
+    ${disclosure('ship-avito','package','5Post и Авито · без страховки','Оформление проходит через Авито. Если выберете этот способ, мы пришлём ссылку на объявление. Заранее здесь можно указать только Яндекс или СДЭК.')}
+  </div>`;
+  const back=fromProfile?`<button type="button" class="ship-use" data-ship-back>${icon('chevron-left')} К данным профиля</button>`:'';
+  if(id&&d.locked){
+    box.innerHTML=`<p class="ship-note">Посылка уже прибыла на наш склад в США. Теперь добавить или изменить данные этого заказа можно только через поддержку.</p>
+      <div class="ship-summary">${a?`<strong>${a.carrier==='cdek'?'СДЭК':'Яндекс Доставка'} · ${escapeHtml(a.city)}</strong>${escapeHtml(a.full_name)}<br>ПВЗ · ${escapeHtml(a.pickup)}<br>${escapeHtml(a.phone)}`:'Для этого заказа данные не указаны.'}</div>
+      <button type="button" class="btn btn-primary btn-block" data-ship-help>Изменить через поддержку</button>${payment}${hints}${back}`;
+    box.querySelector('[data-ship-help]').onclick=()=>{closeSheet();DLSupport.open(id,'delivery')};
+    if(fromProfile)box.querySelector('[data-ship-back]').onclick=()=>openDelivery();
+    return
+  }
+  const input=(key,label,hint,limit,auto)=>`<label class="ship-input">${label}
+    <input type="${key==='phone'?'tel':'text'}" name="${key}" required minlength="2" maxlength="${limit}" autocomplete="${auto}" placeholder="${hint}"></label>`;
+  const options=['yandex','cdek'].map(k=>`<label><input type="radio" name="carrier" value="${k}" required><span>${k==='yandex'?'Яндекс':'СДЭК'}</span></label>`).join('');
+  const note=id?'До прибытия посылки на наш склад в США вы можете изменить данные самостоятельно. После прибытия — только через поддержку.':'Здесь хранится шаблон для новых заказов. Изменения не затронут уже оформленные заказы. После прибытия посылки на склад в США изменить данные заказа можно только через поддержку.';
+  box.innerHTML=`${payment}<p class="ship-note">${note}</p>
+    ${id&&profile?`<button type="button" class="ship-use" data-ship-use>${icon('user')} Заполнить из профиля</button>`:''}
+    <form id="dl-ship-form">
+      <fieldset class="ship-carriers"><legend>Служба доставки</legend>${options}</fieldset>
+      ${input('city','Город','Москва',100,'address-level2')}
+      ${input('full_name','ФИО получателя','Фамилия, имя, отчество',160,'name')}
+      ${input('pickup','Адрес ПВЗ','Улица, дом, корпус',300,'off')}
+      ${input('phone','Номер телефона','+7 900 000-00-00',32,'tel')}
+      ${id?'<label class="ship-check"><input type="checkbox" name="remember">Сохранить также в профиле</label>':''}
+      ${hints}
+      <div class="ship-errors" role="alert"></div>
+      <button type="submit" class="btn btn-primary btn-block">${id?'Сохранить для заказа':'Сохранить в профиле'}</button>
+    </form>
+    ${back}${!id&&d.orders.length?'<h3>Доставка по заказам</h3><div class="ship-orders"></div>':''}`;
+  const form=box.querySelector('form'),button=form.querySelector('[type=submit]'),error=form.querySelector('.ship-errors');
+  const fill=source=>{
+    if(!source)return;
+    for(const key of ['carrier','city','full_name','pickup','phone'])form.elements.namedItem(key).value=source[key]||'';
+    error.textContent=''
+  };
+  fill(a);
+  const use=box.querySelector('[data-ship-use]');
+  if(use)use.onclick=()=>fill(profile);
+  if(fromProfile)box.querySelector('[data-ship-back]').onclick=()=>openDelivery();
+  if(!id)for(const order of d.orders){
+    const row=document.createElement('button');
+    row.type='button';row.className='ship-order';
+    row.innerHTML=`<span><b>№ ${escapeHtml(order.id)} · ${escapeHtml(order.title||order.status)}</b>
+       <small>${order.saved?'Данные указаны':'Данные не указаны'} · ${order.locked?'Изменения через поддержку':'Можно изменить'}</small></span>${icon('chevron-right')}`;
+    row.onclick=()=>openDelivery(order.id,true);
+    box.querySelector('.ship-orders').append(row)
+  }
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    if(s.busy||deliverySession!==s)return;
+    const payload={...Object.fromEntries(new FormData(form)),order_id:id,profile:!id,revision:a?.revision||0,
+      remember:!!form.elements.namedItem('remember')?.checked,profile_revision:profile?.revision||0};
+    const label=button.textContent;
+    const controls=Array.from(box.querySelectorAll('button,input'));
+    s.busy=true;controls.forEach(el=>el.disabled=true);error.textContent='';button.textContent='Сохраняем…';
+    try{
+      const result=await apiPost('/api/me/delivery',payload);
+      if(id&&result?.ok)refreshDeliveryButton(id,{delivery_saved:true});
+      if(s!==deliverySession)return;
+      if(result?.__status===409){
+        await openDelivery(id,fromProfile);
+        showToast(result.error||'Данные изменились');
+        return
+      }
+      if(!result?.ok){error.textContent=result?.error||'Данные не сохранены. Повторите попытку.';return}
+      if(fromProfile)openDelivery();else closeSheet();
+      showToast(id?'Данные для заказа сохранены':'Данные сохранены в профиле')
+    }catch{
+      if(s===deliverySession)error.textContent='Не удалось подтвердить сохранение. Проверьте связь и повторите попытку.'
+    }finally{
+      s.busy=false;button.textContent=label;controls.forEach(el=>el.disabled=false)
+    }
+  }
+}
 
 /* Orders */
 const STATUS_STEPS = [
@@ -9481,6 +9644,67 @@ window.addEventListener('unhandledrejection', (e) => {
   .op-step.done .op-lbl,.op-step.current .op-lbl{color:var(--text);font-weight:600}
   .op-step.current .op-lbl{font-weight:800}
   .op-date{font-size:13px;color:var(--text-secondary);margin-top:2px;font-weight:500}
+  .op-card.op-delivery{width:100%;display:flex;gap:12px;align-items:center;padding:16px;text-align:left;font:inherit;color:var(--text)}
+  .op-delivery .ship-pin{width:42px;height:42px;display:grid;place-items:center;border-radius:14px;background:var(--pink-soft);flex:none;color:var(--pink-accent)}
+  .op-delivery b,.op-delivery small{display:block}
+  .op-delivery b{font-size:15px;line-height:1.25;font-weight:650}
+  .op-delivery small,.ship-note{font-size:13px;color:var(--text-secondary);line-height:1.38;margin-top:4px}
+  .op-delivery>.icon{color:var(--pink-accent);margin-left:auto;flex:none;width:18px}
+  #sheet-delivery{padding-bottom:calc(24px + var(--safe-b));scroll-padding:18px}
+  #sheet-delivery .sheet-header{align-items:center;margin-bottom:12px}
+  #sheet-delivery h2{margin:0}
+  #dl-ship-body{font-size:15px;overflow-wrap:anywhere}
+  .ship-note{margin:0 0 13px}
+  .ship-loading{height:min(670px,calc(var(--tg-vh,100vh) - 144px - var(--safe-t) - var(--safe-b)));overflow:hidden}
+  .ship-loading.short{height:310px}
+  .ship-loading i{display:block;height:46px;margin:24px 0;border-radius:14px;background:var(--surface-soft);border:1px solid var(--border)}
+  .ship-loading i:first-of-type{margin-top:36px}
+  .ship-notice,.ship-summary{background:var(--surface-soft);border:1px solid var(--border);border-radius:17px;padding:13px 14px;margin:14px 0;font-size:13px;line-height:1.4}
+  .ship-summary{line-height:1.55;font-size:15px}
+  .ship-notice strong,.ship-summary strong{display:block;margin-bottom:3px}
+  .ship-fee{display:flex;gap:10px;align-items:flex-start;line-height:1.42}
+  .ship-fee{background:var(--pink-soft);margin-top:8px}
+  .ship-fee>.icon{color:var(--text);width:18px;height:18px;flex:none;margin-top:1px}
+  .ship-hints{border:1px solid var(--border);border-radius:15px;background:var(--surface-soft);margin:12px 0 14px;overflow:hidden}
+  .ship-detail+.ship-detail{border-top:1px solid var(--border)}
+  .ship-detail summary{display:flex;align-items:center;gap:8px;list-style:none;padding:6px 11px;min-height:44px;box-sizing:border-box;cursor:pointer;font-size:13px;font-weight:600;line-height:1.35;color:var(--text);-webkit-tap-highlight-color:transparent}
+  .ship-detail summary::-webkit-details-marker{display:none}
+  .ship-detail summary:focus-visible{outline:2px solid var(--pink-accent);outline-offset:-3px}
+  .ship-detail summary .icon{flex:none;width:17px;height:17px;color:var(--pink-accent)}
+  .ship-detail summary .icon:last-child{margin-left:auto;color:var(--text-secondary)}
+  .ship-detail[open] summary .icon:last-child{transform:rotate(180deg)}
+  .ship-explanation{padding:0 14px 13px 36px;color:var(--text);font-size:13px;line-height:1.45}
+  @media(prefers-reduced-motion:no-preference){
+    .ship-detail summary .icon:last-child{transition:transform .2s ease}
+    @supports (interpolate-size:allow-keywords) and selector(details::details-content){
+      .ship-detail::details-content{interpolate-size:allow-keywords;block-size:0;opacity:0;overflow:hidden;transition:block-size .2s ease,opacity .16s ease,content-visibility .2s allow-discrete}
+      .ship-detail[open]::details-content{block-size:auto;opacity:1}
+    }
+  }
+  .ship-carriers{display:flex;gap:9px;padding:0;border:none;margin:12px 0}
+  .ship-carriers legend,.ship-input{font-size:13px;font-weight:600;margin-bottom:7px}
+  .ship-carriers label{flex:1;position:relative}
+  .ship-carriers input{position:absolute;opacity:0}
+  .ship-carriers span{display:flex;align-items:center;justify-content:center;gap:7px;color:var(--text);font-size:15px;font-weight:650;padding:12px 3px;border:1px solid var(--border);border-radius:15px}
+  .ship-carriers span::before{content:"";width:15px;height:15px;border-radius:50%;border:1px solid var(--border);background:var(--surface)}
+  .ship-carriers input:checked+span{background:var(--pink-soft);border-color:var(--pink-accent)}
+  .ship-carriers input:checked+span::before{background:var(--pink-accent);box-shadow:inset 0 0 0 3px var(--surface);border-color:var(--pink-accent)}
+  .ship-carriers input:focus-visible+span{outline:2px solid var(--pink-accent)}
+  .ship-input{display:block;margin-bottom:11px}
+  .ship-input input{font:inherit;font-size:16px;font-weight:400;color:var(--text);border-radius:14px;background:var(--surface-soft);border:1px solid var(--border);padding:12px;display:block;width:100%;margin-top:5px;box-sizing:border-box}
+  .ship-input input:focus{outline:1px solid var(--pink-accent)}
+  .ship-check{display:flex;gap:9px;align-items:center;font-size:14px;margin:14px 0}
+  .ship-check input{accent-color:var(--pink-accent);width:18px;height:18px}
+  .ship-order,.ship-use{display:flex;width:100%;align-items:center;gap:8px;text-align:left;background:var(--surface-soft);padding:12px;border:1px solid var(--border);border-radius:15px;color:var(--text);margin-top:9px}
+  .ship-order b,.ship-order small{display:block}
+  .ship-order span{flex:1;min-width:0;overflow-wrap:anywhere}
+  .ship-order small{color:var(--text-secondary);font-size:12px;margin-top:4px}
+  .ship-order svg,.ship-use svg{flex:none;color:var(--pink-accent)}
+  .ship-use{background:var(--pink-soft);font-size:14px;font-weight:600;justify-content:center}
+  .ship-errors:not(:empty){margin:12px 0;font-size:14px;color:#c44263}
+  #sheet-delivery h3{margin:20px 0 8px;font-size:16px}
+  #sheet-delivery .btn:disabled{opacity:.65}
+  @media(prefers-reduced-motion:no-preference){#sheet-delivery.open{animation:dlShipUp .22s ease-out}@keyframes dlShipUp{from{opacity:.4;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}}
   .op-eta{display:flex;align-items:center;gap:14px}
   .op-eta>.icon{width:38px;height:38px;color:var(--pink-accent);stroke-width:1.4}
   .op-eta small{display:block;font-size:13px;color:var(--text-secondary)}
@@ -9708,15 +9932,16 @@ window.addEventListener('unhandledrejection', (e) => {
       ${o.delivery_date ? `<div class="op-card op-eta"><svg class="icon"><use href="#icon-calendar"/></svg>
         <div><small>Ожидаемый срок доставки</small><b>${escapeHtml(o.delivery_date)}</b></div>
         <button type="button" onclick="showToast('Срок ориентировочный и может измениться')"><svg class="icon"><use href="#icon-alert-circle"/></svg></button></div>` : ''}
+      ${deliveryAction(o)}
       <button type="button" class="op-ask" onclick="DLSupport.open(this.closest('#order-page').dataset.orderId)"><svg class="icon"><use href="#icon-message-circle"/></svg>Вопрос по заказу</button>
     </div>`;
     if (updating && page.querySelector('.op-head')) {
       const next = layout.content;
       // Сохраняем декодированное фото прямо на странице при смене срока и статуса.
-      for (const sel of ['.op-photo', '.op-title', '.op-banner', '.op-tl', '.op-eta']) {
+      for (const sel of ['.op-photo', '.op-title', '.op-banner', '.op-tl', '.op-eta', '.op-delivery']) {
         const current = page.querySelector(sel), fresh = next.querySelector(sel);
         if (!fresh) current?.remove();
-        else if (!current) page.querySelector('.op-ask').before(fresh);
+        else if (!current) (page.querySelector('.op-delivery') || page.querySelector('.op-ask')).before(fresh);
         else if (sel === '.op-photo') updateOrderImage(current, fresh);
         else if (!current.isEqualNode(fresh)) current.replaceWith(fresh);
       }
@@ -13144,6 +13369,7 @@ button:disabled{opacity:.55;cursor:default}.primary{flex-shrink:0}.voicebox{back
 .phone .case-timeout .service-cap small{margin-bottom:3px}
 @media(max-width:349px){.phone .flow .topic-note .topic-btn{font-size:12px;padding:5px}.phone .flow .topic-note .note-title{font-size:14px}}
 
+ .case-stamp{display:block;font-size:11.5px;line-height:1.35;font-weight:650;letter-spacing:.1px;margin:0 0 5px;opacity:.9}
 </style></template><script>
 (()=>{
 'use strict';
@@ -13609,6 +13835,7 @@ function batch(s,d,older=false){
      s.confirmed.delete(m.id);
      if(frag.childNodes.length)f.insertBefore(frag,local);
      delete local.dataset.local;
+     if(m.case_id&&!Q('.case-stamp',local))local.insertAdjacentHTML('afterbegin',caseStamp(m));
     }else{
      const tmp=document.createElement('template');tmp.innerHTML=message(m);
      const el=tmp.content.firstElementChild;
@@ -13642,13 +13869,13 @@ function batch(s,d,older=false){
  }
 }
 
-function select(uid,oid){
+function select(uid,oid,intent){
  if(host.__closing)host.__closing();
  if(!host.hidden&&state&&!staff)return;
  if(state?.pending.size){toast('Проверьте отправку сообщений');return}
  if(staff&&state?.user&&Q('.client textarea')?.value!==state.user.note&&!confirm('Заметка не сохранена. Перейти без сохранения?'))return;
  dispose();
- const s=state={uid,auth:staff?null:sessionKey(),orders:[],urls:new Map(),downloads:new Map(),messages:new Map(),pending:new Map(),confirmed:new Map(),abort:new AbortController(),oid:oid||'',bottom:true,last:0,read:0};
+ const s=state={uid,auth:staff?null:sessionKey(),orders:[],urls:new Map(),downloads:new Map(),messages:new Map(),pending:new Map(),confirmed:new Map(),abort:new AbortController(),intent,oid:oid||'',bottom:true,last:0,read:0};
  if(staff){Q('.admin').classList.add('selected');Q('.admin').classList.remove('showcard');Q('.client').innerHTML='';drawList()}
  else{
    freezePage();host.hidden=false;layout();updateChatSize();syncBackButton()
@@ -13737,7 +13964,7 @@ function rateDialog(s,id,score){
  if(!m||m.kind!=='resolved'||m.rating||m.draftRating?.busy)return;
  const draft=m.draftRating||{comment:''};
  m.draftRating=draft;
- const k=sheet(`<div class="rating-form"><h2>Оцените поддержку</h2><p>${esc(m.case_info?.title||m.text.replace(/^Вопрос закрыт · /,''))}</p>
+ const k=sheet(`<div class="rating-form"><h2>Оцените поддержку</h2><p>${m.case_info?'Обращение № '+m.case_info.id+' · ':''}${esc(m.case_info?.title||m.text.replace(/^Вопрос закрыт · /,''))}</p>
    <div class="rating-stars" role="group" aria-label="Оценка от 1 до 5"></div>
    <div class="score-text" role="status"></div>
    <label>Комментарий <span>необязательно</span><textarea rows="3" maxlength="1000" placeholder="Что понравилось или что можно улучшить?"></textarea></label>
@@ -13788,17 +14015,23 @@ function serviceSeal(done){
 function serviceCard(m){
  const done=m.kind==='resolved',info=m.case_info;
  const title=info?.title||m.text.replace(/^Вопрос закрыт · /,'');
- const subtitle=info?'Обращение № '+info.id:'Поддержка DollieLand';
+ const subtitle='Поддержка DollieLand';
+ const ref=info?'Обращение № '+info.id:'Обращение';
  const body=m.auto_closed?m.text:done?'Спасибо, что обратились в DollieLand! Если понадобится помощь, напишите нам снова.':m.text;
  return `<div class="service-card ${m.auto_closed?'case-timeout ':''}${done?'case-result':'case-claimed'}" data-id="${m.id}">
-  <div class="service-cap">${serviceSeal(done)}<div><small>${subtitle}</small><strong>${m.auto_closed?'Вопрос закрыт автоматически':done?'Вопрос закрыт':'Вопрос в работе'}</strong></div><time>${time(m.ts)}</time></div>
+  <div class="service-cap">${serviceSeal(done)}<div><small>${subtitle}</small><strong>${ref} ${m.auto_closed?'закрыто автоматически':done?'закрыто':'в работе'}</strong></div><time>${time(m.ts)}</time></div>
   <div class="service-copy"><div class="service-topic">${esc(title)}</div><p>${esc(body)}</p>${done?'':'<div class="service-by">Поддержка DollieLand '+I('heart')+'</div>'}</div>
   ${done?'<div class="rate-prompt">'+ratePrompt(m)+'</div>':''}</div>`
 }
 
+function caseStamp(m){
+ const id=Number(m.case_id);
+ if(!Number.isSafeInteger(id)||id<=0)return '';
+ return `<span class="case-stamp">Обращение № ${id}${id===m.id?' · принято':''}</span>`
+}
 function message(m){
  if(m.kind==='claimed'||m.kind==='resolved')return serviceCard(m);
- if(m.kind==='accepted')return `<div data-id="${m.id}" class="today accepted">${esc(m.text)}</div>`;
+ if(m.kind==='accepted')return `<div data-id="${m.id}" class="today accepted">${caseStamp(m)}${esc(m.text)}</div>`;
  if(m.question&&m.text?.startsWith('Вопрос о товаре «'+m.question.name+'»\n')){
   m={...m,text:m.text.slice(m.text.indexOf('\n')+1)}
  }
@@ -13811,7 +14044,7 @@ function message(m){
  if(m.kind==='photo')body+=btn('photo',`<img class="clipimg chat-img" data-photo="${m.id}" alt="Фотография" style="width:210px;height:176px">`,'',m.id);
  if(m.kind==='file')body+=btn('pdf',I('clip')+esc(m.filename),'link',m.id);
  if(m.kind==='voice')body+=`<div class="audio">${btn('play',I('play'),'play',m.id,'Голосовое сообщение')}<div class="grow"><div class="wave">${[4,8,12,17,8,11,21,24,17,8,4,9,16,12,20,13,9,6,12,19,23,11,13,8,4,13,20,16,9,6,10,14,9,4,8,5].map(x=>`<i style="height:${x}px"></i>`).join('')}</div><div class="voice-info">${m.seconds?Math.floor(m.seconds/60)+':'+String(m.seconds%60).padStart(2,'0'):'Голосовое'}</div></div></div>`;
- return `<div data-id="${m.id}" class="bubble ${mine?'out':''}">${body}${m.text&&body&&!o?'<br>':''}${esc(m.text)}${meta}</div>`
+ return `<div data-id="${m.id}" class="bubble ${mine?'out':''}">${caseStamp(m)}${body}${m.text&&body&&!o?'<br>':''}${esc(m.text)}${meta}</div>`
 }
 async function mediaUrl(s,id,path){
  if(s.urls.has(id))return s.urls.get(id);
@@ -13936,6 +14169,16 @@ async function sync(s){
   if(previous&&d.more&&s.last>previous)s.again=true;
   s.ready=true;
   if(initial&&s.openProduct){productHelp(s,s.openProduct);s.openProduct=null}
+  else if(initial&&s.oid&&s.intent==='delivery'){
+    s.topic='Данные для доставки';
+    s.caseTitle='Доставка · заказ № '+s.oid;
+    const field=Q('#msg');
+    if(!field.value.trim()){
+      field.value='Здравствуйте! Хочу уточнить данные для доставки по этому заказу.';
+      field.dispatchEvent(new Event('input',{bubbles:true}))
+    }
+    controls()
+  }
   else if(initial&&s.oid)subtopics(s,0,s.orders.find(o=>o.id===s.oid));
   if(initial&&!d.items.length)motion(Q('.welcome',t),[{opacity:.6,transform:'translate3d(0,6px,0)'},{opacity:1,transform:'none'}],150);
   if(!s.again&&s.bottom&&s.last&&!Q('.sheetdim')&&!document.hidden&&(!staff||!matchMedia('(max-width:999px)').matches||Q('.selected:not(.showcard)'))&&(s.read<s.last||Date.now()-s.heartbeat>30000)){
@@ -14741,9 +14984,9 @@ function start(){
 }
 if(staff)start();
 else{
- window.DLSupport={start,open(oid){
+ window.DLSupport={start,open(oid,intent){
    if(!userId||!consentAccepted)return showToast('Сначала войдите в приложение');
-   start();select(String(userId),oid);tick()
+   start();select(String(userId),oid,intent);tick()
  },preload:warmThread,product(id){
    const item=catalogDetailCache.get(String(id))?.product||catalogCache.find(p=>String(p.id)===String(id));
    if(!item)return showToast('Откройте карточку товара ещё раз');
