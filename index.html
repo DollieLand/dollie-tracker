@@ -13197,7 +13197,15 @@ function back(){
   if(state.sending){toast('Сообщение отправляется…');return true}
   if(!confirm('Есть неотправленные сообщения. Закрыть чат и удалить их?'))return true
  }
- rememberPage(state);root.activeElement?.blur();dispose();root.replaceChildren();host.hidden=true;unfreezePage();syncBackButton();return true
+ if(host.__closing)return true;
+ rememberPage(state);root.activeElement?.blur();
+ const done=()=>{host.__closing=0;dispose();root.replaceChildren();host.hidden=true;unfreezePage();syncBackButton()};
+ if(reduced.matches||!host.animate||document.hidden){done();return true}
+ host.__closing=1;host.style.pointerEvents='none';
+ const an=host.animate([{opacity:1,transform:'translate3d(0,0,0)'},{opacity:0,transform:'translate3d(0,14px,0)'}],{duration:200,easing:'cubic-bezier(.4,0,.8,.4)',fill:'forwards'});
+ const fin=()=>{an.cancel();host.style.removeProperty('pointer-events');done()};
+ an.onfinish=fin;an.oncancel=()=>{if(host.__closing)fin()};
+ return true
 }
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const ease='cubic-bezier(.18,.8,.26,1)';
@@ -13265,7 +13273,7 @@ function updateChatSize(){
    const from=oldTop-dock.getBoundingClientRect().top;
    if(Math.abs(from)<=1)return;
    state.railMove=motion(rail,[{transform:'translate3d(0,'+from+'px,0)'},{transform:'translate3d(0,0,0)'}],
-    moving?105:185,'cubic-bezier(.16,.66,.29,1)')
+    moving?220:340,'cubic-bezier(.32,.72,.32,1)')
  }
 }
 function fit(){
