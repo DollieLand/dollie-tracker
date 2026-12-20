@@ -2062,7 +2062,7 @@ try {
   </div>
   <div class="preloader-text">Открываем DollieLand…</div>
   <button type="button" id="boot-retry" hidden>Попробовать снова</button>
-  <small class="build-number">DollieLand · v9.9</small>
+  <small class="build-number">DollieLand · v10.0</small>
 </div>
 
 <div class="consent-gate" id="consent-gate" role="dialog" aria-modal="true" aria-label="Согласие с условиями использования">
@@ -13112,6 +13112,25 @@ button:disabled{opacity:.55;cursor:default}.primary{flex-shrink:0}.voicebox{back
 .phone.typing .rating-form p{display:none}
 @media(prefers-reduced-motion:reduce){.phone .rating-stars svg{transition:none}}
 
+
+.phone .service-card{--accent:#b22b5c;--shade:#fff1f6;align-self:center;flex:none;width:min(100%,360px);max-width:100%;margin:5px auto;overflow:hidden;border:1px solid #f6e1ea;border-radius:22px;background:#fff;box-shadow:0 3px 11px #7f284809;color:#442434;font-size:15px;line-height:1.36;letter-spacing:-.08px;font-weight:400;text-align:left;overflow-wrap:anywhere}
+.phone .service-card.case-result{--accent:#317765;--shade:#edfbf6;border-color:#e1eee9}
+.phone .service-cap{display:flex;align-items:center;gap:11px;padding:13px 15px 11px;background:linear-gradient(112deg,var(--shade),#fff 115%)}
+.phone .service-card svg.service-seal{flex:none;padding:0;width:48px;height:48px;border-radius:0;background:transparent;stroke:none;fill:none;stroke-width:0}
+.phone .service-cap small{display:block;color:var(--accent);font-size:12px;line-height:1.4;font-weight:550;letter-spacing:.05px}
+.phone .service-cap strong{display:block;font-size:19px;font-weight:700;line-height:1.24;color:#351d2c;letter-spacing:-.5px}
+.phone .service-cap time{flex:none;align-self:flex-start;white-space:nowrap;margin:3px 0 0 auto;font-size:11px;color:#886c7a}
+.phone .service-copy{padding:12px 16px 14px}
+.phone .service-topic{color:var(--accent);font-size:13px;font-weight:600;letter-spacing:.02px}
+.phone .service-copy p{font-size:15px;line-height:1.4;letter-spacing:-.12px;margin:6px 0 0;color:#482938}
+.phone .service-by{display:flex;align-items:center;gap:5px;margin-top:10px;font-size:13px;color:#b43769;font-weight:600}
+.phone .service-by svg{width:15px;height:15px;stroke:currentColor;fill:#ffe4ef}
+.phone .service-card .rate-prompt{margin:0 14px 5px;padding:11px 0 0;border-top:1px solid #f4e3ec;font-size:14px;letter-spacing:-.12px}
+.phone .service-card .rating-stars{gap:4px;margin-top:2px}
+.phone .service-card .rated{padding:0 0 5px}
+.phone .service-card .rated .rating-stars{gap:1px;margin:0}
+@media(max-width:350px){.phone .service-cap{padding:10px;gap:8px}.phone .service-cap strong{font-size:17px}.phone .service-copy{padding:10px 12px}.phone .service-card svg.service-seal{width:42px;height:42px}}
+
 </style></template><script>
 (()=>{
 'use strict';
@@ -13698,7 +13717,7 @@ function rateDialog(s,id,score){
  if(!m||m.kind!=='resolved'||m.rating||m.draftRating?.busy)return;
  const draft=m.draftRating||{comment:''};
  m.draftRating=draft;
- const k=sheet(`<div class="rating-form"><h2>Оцените поддержку</h2><p>${esc(m.text.replace(/^Вопрос закрыт · /,''))}</p>
+ const k=sheet(`<div class="rating-form"><h2>Оцените поддержку</h2><p>${esc(m.case_info?.title||m.text.replace(/^Вопрос закрыт · /,''))}</p>
    <div class="rating-stars" role="group" aria-label="Оценка от 1 до 5"></div>
    <div class="score-text" role="status"></div>
    <label>Комментарий <span>необязательно</span><textarea rows="3" maxlength="1000" placeholder="Что понравилось или что можно улучшить?"></textarea></label>
@@ -13740,8 +13759,25 @@ async function submitRating(s,id,button){
  }
 }
 
+function serviceSeal(done){
+ const drawing=done?
+ '<circle cx="26" cy="27" r="15" fill="#fff" stroke="#57ac96" stroke-width="1.7"/><path d="M19.5 27.1l4.3 4.5 8.8-9.4" stroke="#37957d" stroke-width="3"/><path d="M39 31c-7-5-10 4 0 9 10-5 7-14 0-9Z" fill="#f589ac" stroke="#fff" stroke-width="1.4"/>':
+ '<rect x="10" y="16" width="32" height="23" rx="5.5" fill="#fff" stroke="#e56493" stroke-width="1.6"/><path d="M12 19l11 9q3 2 6 0l11-9M12 36l9-8m19 8l-9-8" stroke="#e777a0" stroke-width="1.5"/><path d="M26 22c-6-7-15 3 0 12 15-9 6-19 0-12Z" fill="#ef598f" stroke="#fff" stroke-width="1.5"/>';
+ return `<svg class="service-seal" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="25" fill="${done?'#dff6ed':'#ffe1ed'}"/>${drawing}<path d="M40 5q0 6 5 6-5 0-5 6 0-6-5-6 5 0 5-6M9 33q0 4 4 4-4 0-4 4 0-4-4-4 4 0 4-4" fill="${done?'#51af94':'#e577a0'}"/></svg>`
+}
+function serviceCard(m){
+ const done=m.kind==='resolved',info=m.case_info;
+ const title=info?.title||m.text.replace(/^Вопрос закрыт · /,'');
+ const subtitle=info?'Обращение № '+info.id:'Поддержка DollieLand';
+ const body=done?'Спасибо, что обратились в DollieLand! Если понадобится помощь, напишите нам снова.':m.text;
+ return `<div class="service-card ${done?'case-result':'case-claimed'}" data-id="${m.id}">
+  <div class="service-cap">${serviceSeal(done)}<div><small>${subtitle}</small><strong>${done?'Вопрос закрыт':'Вопрос в работе'}</strong></div><time>${time(m.ts)}</time></div>
+  <div class="service-copy"><div class="service-topic">${esc(title)}</div><p>${esc(body)}</p>${done?'':'<div class="service-by">Поддержка DollieLand '+I('heart')+'</div>'}</div>
+  ${done?'<div class="rate-prompt">'+ratePrompt(m)+'</div>':''}</div>`
+}
+
 function message(m){
- if(m.kind==='resolved')return `<div class="case-result" data-id="${m.id}"><div class="resolution">${I('check')}<span>${esc(m.text)}</span><time>${time(m.ts)}</time></div><div class="rate-prompt">${ratePrompt(m)}</div></div>`;
+ if(m.kind==='claimed'||m.kind==='resolved')return serviceCard(m);
  if(m.kind==='accepted')return `<div data-id="${m.id}" class="today accepted">${esc(m.text)}</div>`;
  if(m.question&&m.text?.startsWith('Вопрос о товаре «'+m.question.name+'»\n')){
   m={...m,text:m.text.slice(m.text.indexOf('\n')+1)}
