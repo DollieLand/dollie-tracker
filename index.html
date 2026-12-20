@@ -2062,7 +2062,7 @@ try {
   </div>
   <div class="preloader-text">Открываем DollieLand…</div>
   <button type="button" id="boot-retry" hidden>Попробовать снова</button>
-  <small class="build-number">DollieLand · v9.7</small>
+  <small class="build-number">DollieLand · v9.8</small>
 </div>
 
 <div class="consent-gate" id="consent-gate" role="dialog" aria-modal="true" aria-label="Согласие с условиями использования">
@@ -13065,6 +13065,25 @@ button:disabled{opacity:.55;cursor:default}.primary{flex-shrink:0}.voicebox{back
 
 .phone.chat-bg{max-height:none}
 .phone .photo-stage{margin-top:34px}
+
+/* The support prompt lives after the log, independently of message pagination. */
+.phone .topic-note{position:relative;flex:none;margin:0 9px 7px;min-width:0;--fold:0}
+.phone .topic-note .note-body{background:#fff;border:1px solid #f6e5ec;border-radius:20px 20px 20px 6px;padding:calc(10px - 5px * var(--fold));box-shadow:0 2px 6px #86446108}
+.phone .topic-note .note-title{display:flex;align-items:center;justify-content:space-between;font-size:14px;color:#422231;line-height:1.2;padding:0 3px 6px}
+.phone .note-title .note-free{display:flex;gap:2px;align-items:center;font-size:13px;font-weight:600;color:#b92762;min-height:23px}
+.phone .note-free svg{width:15px;height:15px}
+.phone .topic-note .topic-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;max-height:min(27vh,calc(142px - 64px * var(--fold)));overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin}
+.phone .topic-note .topic-btn{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;text-align:left;gap:5px;min-height:calc(43px - 7px * var(--fold));padding:3px 5px;background:#fff2f7;border:1px solid #fbe0eb;border-radius:13px;box-shadow:none;color:#78304e;font-size:12px;font-weight:600;letter-spacing:-.12px}
+.phone .topic-note .topic-btn span:last-child{line-height:1.14}
+.phone .topic-note .topic-icon{background:transparent;color:#db417b;width:21px;height:23px;flex-shrink:0}
+.phone .topic-note .topic-icon svg{width:21px;height:21px}
+.phone .topic-note .topic-btn:active,.phone .topic-note .topic-btn:focus-visible{background:#ffdfec}
+.phone .topic-note .down-btn{bottom:calc(100% + 9px);right:2px}
+.phone .case-result{align-self:center;display:flex;align-items:center;gap:7px;max-width:96%;overflow-wrap:anywhere;font-weight:550;font-size:13px;line-height:1.32;padding:9px 12px;color:#745264;background:#fffafdec;border:1px solid #f4e3ec;border-radius:17px}
+.phone .case-result svg{flex:none;padding:3px;border-radius:50%;width:19px;height:19px;color:white;background:#d7437e}
+.phone .case-result time{font-size:11px;font-weight:400;color:#937886}
+@media(max-width:365px){.phone .topic-note .topic-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.phone .topic-note .topic-btn{min-height:36px;font-size:12px}}
+
 </style></template><script>
 (()=>{
 'use strict';
@@ -13368,6 +13387,8 @@ function updateChatSize(now=performance.now()){
  phone.classList.toggle('typing',cut>92);
  phone.classList.toggle('small',short);
  phone.classList.toggle('tiny',s.restHeight<433);
+ const note=Q('.topic-note',phone);
+ if(note)note.style.setProperty('--fold',Math.min(1,Math.max(0,(560-next)/170)).toFixed(3));
  const welcome=Q('.welcome',phone);
  if(welcome)welcome.style.setProperty('--compact',Math.min(1,cut/Math.min(264,Math.max(120,s.restHeight-565))).toFixed(3));
  const bar=Q('.composer',phone);
@@ -13419,7 +13440,7 @@ root.addEventListener('touchstart',e=>{touchY=e.touches[0]?.clientY||0},{passive
 root.addEventListener('touchmove',e=>{
  if(!iosTouch||e.touches.length!==1||!e.cancelable||e.target.closest('input,textarea'))return;
  const y=e.touches[0].clientY,dy=y-touchY;touchY=y;
- const box=e.target.closest('.thread,.results,.sheet');
+ const box=e.target.closest('.thread,.results,.sheet,.topic-note .topic-grid');
  if(!box||box.scrollHeight<=box.clientHeight+1||(dy>0&&box.scrollTop<=0)||
     (dy<0&&box.scrollTop+box.clientHeight>=box.scrollHeight-1))e.preventDefault()
 },{passive:false});
@@ -13507,7 +13528,7 @@ function batch(s,d,older=false){
  if(rows.length){
    const h=older?t.scrollHeight:0,old=older?null:beforeAppend(s);
    if(older)Q('.earlier',t)?.remove();
-   Q('.empty',t)?.remove();
+   Q('.empty',t)?.remove();showTopicNote();
    const frag=document.createDocumentFragment(),added=[];
    let prev=older?null:s.day;
    const first=older?Q('[data-id]:not([data-local])',f):null;
@@ -13566,9 +13587,9 @@ function select(uid,oid){
    freezePage();host.hidden=false;layout();updateChatSize();syncBackButton()
  }
  const area=Q(staff?'.center':'.phone');
- area.innerHTML=`<div class="head">${btn('back',I('left'),staff?'mobile':'','','Назад')}<span class="avatar">${staff?'':logo}</span><div class="grow"><b>${staff?'Загрузка…':'Поддержка DollieLand'}</b><div class="offline" id="online">Ответим в этом чате</div></div>${staff?btn('info',I('user'),'mobile','','Клиент')+btn('archive','В архив','archive'):btn('topics',I('chat')+' Темы','quick-menu','','Быстрые обращения')}</div>
+ area.innerHTML=`<div class="head">${btn('back',I('left'),staff?'mobile':'','','Назад')}<span class="avatar">${staff?'':logo}</span><div class="grow"><b>${staff?'Загрузка…':'Поддержка DollieLand'}</b><div class="offline" id="online">Ответим в этом чате</div></div>${staff?btn('info',I('user'),'mobile','','Клиент')+btn('archive','В архив','archive'):''}</div>
  <div class="rail"><div class="thread chat-bg" role="log" aria-busy="true"><div class="loading" role="status" aria-label="Загружаем переписку"><i></i><i></i><i></i></div></div>${composer()}</div>`;
- Q('.quick-menu').disabled=true;Q('.mic').disabled=true;
+ Q('.mic').disabled=true;
  Q('[data-a="attach"]').disabled=true;
  motion(area,[{opacity:.9,transform:'translate3d(18px,0,0)'},{opacity:1,transform:'translate3d(0,0,0)'}],255);
  safe(()=>sync(s))
@@ -13621,6 +13642,7 @@ async function viewPhoto(s,key,button,card){
  }finally{clearTimeout(show)}
 }
 function message(m){
+ if(m.kind==='resolved')return `<div class="case-result" data-id="${m.id}">${I('check')}<span>${esc(m.text)}</span><time>${time(m.ts)}</time></div>`;
  if(m.kind==='accepted')return `<div data-id="${m.id}" class="today accepted">${esc(m.text)}</div>`;
  if(m.question&&m.text?.startsWith('Вопрос о товаре «'+m.question.name+'»\n')){
   m={...m,text:m.text.slice(m.text.indexOf('\n')+1)}
@@ -13740,7 +13762,7 @@ async function sync(s){
    s.loadedAt=Date.now();
    t.innerHTML=(d.items.length?'':welcome())+'<div class="stack"><div class="flow"></div></div>';
    t.setAttribute('aria-busy','false');
-   Q('.quick-menu').disabled=false;Q('.mic').disabled=false;
+   Q('.mic').disabled=false;
    Q('[data-a="attach"]').disabled=false;
    trackBottom(s);s.full=0;fit();
    if(s.oid&&!s.orders.some(o=>o.id===s.oid))s.oid='';
@@ -13792,10 +13814,28 @@ function useGuide(data){
  topics.splice(0,topics.length,...tree.map(t=>[t.title,originalIcons[t.icon]||originalIcons[5]]));
  helpTree=tree.map(t=>t.questions);
  const old=Q('.welcome .topic-grid');
- if(old)old.outerHTML=topicGrid()
+ if(old)old.outerHTML=topicGrid();
+ if(Q('.topic-note'))showTopicNote(true)
 }
 function topicGrid(){
- return `<div class="topic-grid">${topics.map(([title,path],i)=>hiddenTopics.has(i)?'':btn('topic',`<span class="topic-icon"><svg viewBox="0 0 32 32" aria-hidden="true">${path}</svg></span><span>${title}</span>`,'topic-btn',i)).join('')}</div>`
+ return `<div class="topic-grid">${topics.map(([title,path],i)=>hiddenTopics.has(i)?'':btn('topic',`<span class="topic-icon"><svg viewBox="0 0 32 32" aria-hidden="true">${path}</svg></span><span>${esc(title)}</span>`,'topic-btn',i)).join('')}</div>`
+}
+function showTopicNote(refresh=false){
+ const thread=Q('.phone .thread');
+ if(!thread||staff)return;
+ let note=Q('.topic-note');
+ if(note&&!refresh)return;
+ if(!note){
+   note=document.createElement('section');
+   note.className='topic-note';note.setAttribute('aria-label','Быстрые обращения');
+   thread.after(note);state.full=0;fit();
+   const jump=Q('.down-btn');
+   if(jump)note.append(jump)
+ }
+ const html=`<div class="note-body"><div class="note-title"><strong>Чем ещё помочь?</strong>${btn('new-question','Свой вопрос '+I('right'),'note-free')}</div>${topicGrid()}</div>`;
+ const body=Q('.note-body',note);
+ if(body)body.outerHTML=html;else note.insertAdjacentHTML('afterbegin',html);
+ if(state?.ready&&!refresh)motion(note,[{opacity:.5,transform:'translateY(7px)'},{opacity:1,transform:'none'}],170)
 }
 function welcome(){
  return `<div class="empty welcome"><div class="welcome-logo">${logo}<svg viewBox="0 0 128 72" aria-hidden="true"><path d="M16 17q1 7 8 8-7 1-8 8-1-7-8-8 7-1 8-8M109 37q1 9 10 10-9 1-10 10-1-9-10-10 9-1 10-10M118 24q.5 4 5 5-4.5.5-5 5-.5-4.5-5-5 4.5-1 5-5M21 45q.5 4 4 4-3.5.5-4 4-.5-3.5-4-4 3.5 0 4-4"/></svg></div>
@@ -13915,7 +13955,7 @@ function prepareQuestion(s,custom=false,file=false){
  const title=product?'Вопрос о товаре «'+product.name+'»':topics[i][0];
  s.product=product;
  const prompt=custom?'':helpTree[i][j][2];
- s.questionLabel=prompt||title;
+ s.customCase=false;s.caseTitle=[order?'Заказ № '+order.id:title,custom?'':helpTree[i][j][0]].filter(Boolean).join(' · ').slice(0,170);
  draftTopic(s,prompt?[title,prompt].join('\n'):title,order?.id||'',prompt?'Добавьте детали…':'Напишите вопрос…',file);
  if(file)Q('#upload').click()
 }
@@ -13979,7 +14019,7 @@ function controls(){
  const s=state;
  if(!s||!Q('#msg'))return;
  const raw=Q('#msg').value.trim();
- if(s.lastButton!==undefined&&!s.file&&!s.oid&&!s.topic&&!s.lastLabel&&!s.rec&&s.lastButton===!!raw)return;
+ if(s.lastButton!==undefined&&!s.file&&!s.oid&&!s.topic&&!s.customCase&&!s.lastLabel&&!s.rec&&s.lastButton===!!raw)return;
  const bar=Q('.attachbar'),o=s.orders.find(o=>o.id===s.oid);
  const img=s.product?.preview||'';
  let preview=Q('.qsmall',bar);
@@ -13992,11 +14032,11 @@ function controls(){
     const url=assetUrl(img);preview.onerror=()=>{if(preview.src!==url){preview.src=url;preview.onerror=()=>preview.hidden=true}else preview.hidden=true};preview.src=window.dlThumbUrl?.(url,160)||url
    }
  }else preview?.remove();
- const name=[s.topic,o?'Заказ № '+o.id:'',s.file?(s.voice?'Голосовое сообщение':s.file.name):''].filter(Boolean).join(' · ');
+ const name=[s.customCase?'Новый вопрос':s.topic,o?'Заказ № '+o.id:'',s.file?(s.voice?'Голосовое сообщение':s.file.name):''].filter(Boolean).join(' · ');
  const entering=bar.hidden&&!!name;
  if(bar.hidden!==!name)bar.hidden=!name;
  const text=Q('.grow',bar);if(text.textContent!==name)text.textContent=name;
- const send=!!(name||raw),button=Q('.mic');
+ const send=!!(s.topic||s.file||s.oid||raw),button=Q('.mic');
  if(!s.rec){
   s.lastButton=send;button.classList.toggle('send',send);
   button.ariaLabel=send?'Отправить':'Голосовое сообщение'
@@ -14069,7 +14109,7 @@ function retryLocal(s,key,discard){
   if(item.url){URL.revokeObjectURL(item.url);s.urls.delete(key)}
   if(!s.pending.size&&!s.confirmed.size){
    Q('.pending-day')?.remove();
-   if(!s.last&&!Q('.welcome'))Q('.thread').insertAdjacentHTML('afterbegin',welcome())
+   if(!s.last&&!Q('.welcome')){Q('.rail').append(Q('.down-btn'));Q('.topic-note')?.remove();Q('.thread').insertAdjacentHTML('afterbegin',welcome())}
   }
   return
  }
@@ -14086,6 +14126,8 @@ function send(s){
  if(s.pending.size>=12)return toast('Дождитесь отправки предыдущих сообщений');
  const key=nonce(),ts=Math.floor(Date.now()/1000),form=new FormData();
  if(s.product)form.append('question_pid',s.product.pid);
+ if(s.customCase)form.append('new_question','1');
+ if(s.topic&&s.caseTitle)form.append('case_title',s.caseTitle);
  form.append('nonce',key);form.append('text',text);form.append('order',s.oid||'');
  let kind=s.oid?'order':'text',url='';
  if(s.file){
@@ -14095,7 +14137,7 @@ function send(s){
    url=URL.createObjectURL(s.file);s.urls.set(key,url)
  }
  const t=Q('.thread'),f=Q('.flow'),old=beforeAppend(s);
- Q('.empty',t)?.remove();
+ Q('.empty',t)?.remove();showTopicNote();
  if(s.day!==day(ts)&&!Q('.pending-day',f)){
   f.insertAdjacentHTML('beforeend',dateChip(ts));
   f.lastElementChild.classList.add('pending-day')
@@ -14111,7 +14153,7 @@ function send(s){
     shown.classList.remove('qsmall');shown.onerror=null;card.replaceWith(shown)
  }
  s.pending.set(key,{key,form,ts,el,url});
- input.value='';input.placeholder='Сообщение…';s.product=null;s.guide=null;s.topic='';s.oid='';s.file=null;s.voice=false;s.fileKey='';
+ input.value='';input.placeholder='Сообщение…';s.customCase=false;s.product=null;s.guide=null;s.topic='';s.oid='';s.file=null;s.voice=false;s.fileKey='';
  controls();s.bottom=true;settle(s,old,[el]);
  safe(()=>pump(s))
 }
@@ -14422,7 +14464,10 @@ async function click(el){
  case 'smile':return sheet('<h2>Эмодзи</h2>'+Array.from('💗💖💕🌸🎁🧸🥰😍✨😊❤️🙏👍').filter(t=>t!=='️').map(t=>btn('emoji',t,'em')).join(''));
  case 'emoji':return put(Q('#msg').value+el.textContent);
  case 'topics':if(s?.ready&&!s.rec)return mainTopics();return;
- case 'direct':closeSheet();return focusField(Q('#msg'));
+ case 'new-question':
+   s.product=null;s.guide=null;s.topic='';s.caseTitle='';s.customCase=true;
+   Q('#msg').placeholder='Напишите вопрос…';controls();return focusField(Q('#msg'));
+ case 'direct':if(Q('.sheetdim'))closeSheet();return focusField(Q('#msg'));
  case 'topic':return chooseTopic(s,+key);
  case 'topic-order':return subtopics(s,0,s.orders.find(o=>o.id===key));
  case 'topic-general':return subtopics(s,+key);
@@ -14443,7 +14488,7 @@ async function click(el){
  }
  case 'linkorder':if(s.product){s.product=null;s.topic='';s.guide=null}s.oid=key;closeSheet();Q('.admin')?.classList.remove('showcard');controls();return focusField(Q('#msg'));
  case 'upload':closeSheet();Q('#upload').click();return;
- case 'detach':s.product=null;s.guide=null;s.topic='';if(!staff)Q('#msg').placeholder='Сообщение…';s.oid='';s.file=null;s.voice=false;s.fileKey='';return controls();
+ case 'detach':s.customCase=false;s.product=null;s.guide=null;s.topic='';if(!staff)Q('#msg').placeholder='Сообщение…';s.oid='';s.file=null;s.voice=false;s.fileKey='';return controls();
  case 'play':return play(s,el,key);
  case 'card-photo':return viewPhoto(s,key,el,true);
  case 'photo':return viewPhoto(s,key,el,false);
