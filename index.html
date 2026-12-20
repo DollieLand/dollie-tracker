@@ -2501,10 +2501,10 @@ try {
         <span class="label">Конфиденциальность</span>
         <svg class="icon chev"><use href="#icon-chevron-right"/></svg>
       </button>
-      <button class="menu-item" onclick="comingSoon('Избранное')">
+      <button class="menu-item" onclick="openFavorites()">
         <svg class="icon" data-seasonal-icon="heart"><use href="#icon-heart"/></svg>
         <span class="label">Избранное</span>
-        <span class="badge">скоро</span>
+        <span class="badge" id="fav-total" hidden></span>
       </button>
       <button class="menu-item" onclick="openSheet('theme')">
         <svg class="icon"><use href="#icon-settings"/></svg>
@@ -2838,6 +2838,30 @@ try {
   </div>
 </div>
 
+<style>
+.dl-star{display:grid;place-items:center;width:36px;height:36px;border:none;background:#fff;color:#86495e;border-radius:50%;box-shadow:0 2px 12px #59243615;cursor:pointer;flex:none}
+.cat-media .dl-star,.rec-card .dl-star{position:absolute;right:9px;top:9px;z-index:4}
+.cat-media .cat-gallery .cat-counter{top:auto;bottom:10px;right:9px}
+.rec-card .dl-star{height:30px;width:30px;top:5px;right:5px}
+.dl-star .icon{height:19px;width:19px}
+.dl-star[aria-pressed=true] .icon{color:#ed5789;fill:currentColor}
+.dl-star:disabled{opacity:.65}
+.fav-row{display:flex;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid #c47a9726}
+.fav-item{display:flex;align-items:center;text-align:left;gap:13px;background:transparent;flex:1;color:inherit;border:0;font:inherit;overflow-wrap:anywhere;min-width:0}
+.fav-item img{width:72px;height:78px;object-fit:cover;border-radius:15px;flex:none}
+.fav-item b,.fav-item small{display:block;line-height:1.4}
+.fav-item small{margin-top:5px;color:var(--primary,#da567f);font-weight:650}
+.dl-verify-address{background:linear-gradient(125deg,#ff89b527,#da95e122);border:1px solid #ee84ae47;border-radius:22px;padding:18px;line-height:1.5;overflow-wrap:anywhere}
+.dl-verify-address h3{margin:0 0 10px;font-size:19px}.dl-verify-address p{margin:12px 0}
+.dl-verify-address .ship-use{width:100%;margin-top:9px}
+.notification-premium-card[data-shop]{cursor:pointer}.shop-money{display:block;color:var(--primary,#d94e82);font-weight:700;margin:6px 0}
+</style>
+<div class="bottom-sheet" id="sheet-favorites" role="dialog" aria-label="Избранное">
+ <div class="sheet-handle-area"><div class="sheet-handle"></div></div>
+ <div class="sheet-content"><div class="sheet-header"><h2>Избранное</h2>
+ <button type="button" class="sheet-close-btn" onclick="closeSheet()" aria-label="Закрыть"><svg class="icon"><use href="#icon-x"/></svg></button></div>
+ <p class="ship-note">Сообщим, когда цена на понравившийся товар снизится.</p>
+ <div id="fav-list" aria-live="polite"></div></div></div>
 <div class="bottom-sheet" id="sheet-delivery" role="dialog" aria-labelledby="dl-ship-heading">
   <div class="sheet-handle-area"><div class="sheet-handle"></div></div>
   <div class="sheet-content">
@@ -3166,54 +3190,18 @@ function startBootstrapRequest() {
   };
   const used = new Set(), t0 = Date.now();
   let parts = null;
-  // Мгновенный старт: показываем сохранённые данные, свежие подтягиваем фоном.
-  const cacheKey = 'dl_boot_v1_' + userId;
-  let servedCache = false;
+  // Remove only old server-side cache copies, retaining unsent review drafts.
   try {
-    const c = JSON.parse(localStorage.getItem(cacheKey) || 'null');
-    if (c && c.parts && Date.now() - c.t < 12 * 3600 * 1000 && c.parts.orders && c.parts.recommended) {
-      parts = c.parts; servedCache = true;
+    for(const key of Object.keys(localStorage)){
+      if(/^(?:dl_boot_v1_|dl_home_snap_v2_|dl_reviews_v1_|dl_loyalty_v1_)\d+$/.test(key))localStorage.removeItem(key)
     }
-  } catch (_) {}
-  let fresh=null, freshNotices=null;
-  function refreshAfterCache() {
-    const refresh=async()=>{
-      if(!window.__dlBootReady||!fresh||!consentAccepted)return;
-      const snapshot=fresh;
-      const jobs=[
-        ['recommended',()=>window.loadRecommended?.()],['orders',()=>loadOrders(false)],
-        ['fortune',()=>loadFortuneStatus({silent:true})],['loyalty',loadLoyalty],
-        ['banners',loadBanners],['new_products',()=>window.loadNewArrivals?.(true)],
-        ['theme',loadThemeConfig]
-      ];
-      // Only reuse successful fresh responses. No second wave of identical requests.
-      const keys=jobs.filter(([k])=>snapshot[k]?.status===200&&snapshot[k]?.body?.ok);
-      if(apiFetch!==initialFetch)return;
-      parts=snapshot;
-      for(const [k] of keys)used.delete(k);
-      used.delete('theme_preference');
-      await Promise.allSettled(keys.map(([,run])=>Promise.resolve().then(run)));
-      if(parts===snapshot)parts=null;
-      fresh=null
-    };
-    if(window.__dlBootReady)refresh().catch(()=>{});
-    else window.addEventListener('dl-ready',()=>refresh().catch(()=>{}),{once:true});
-  }
-
+  }catch{}
   window.__dlBoot = (async () => {
     try {
       const d = await orig('/api/me/bootstrap', {}, { timeoutMs: 6500, retries: 0 });
       if (d && d.ok) {
-        const cacheHome=()=>{
-          try {
-            const {notifications, ...home}=d.parts;
-            if(home.orders?.body?.ok&&home.fortune?.body?.ok&&home.recommended?.body?.ok)
-              localStorage.setItem(cacheKey,JSON.stringify({t:Date.now(),parts:home}))
-          } catch {}
-        };
-        setTimeout(cacheHome,0);
-        if (servedCache) { freshNotices=d.parts.notifications;fresh=d.parts; refreshAfterCache(); }
-        else parts = d.parts;
+        parts = d.parts;
+
         const chat = d.parts?.support_badge?.body;
         if (chat?.ok && !window.__supportReady) {
           window.__dlChatCount=chat.unread;
@@ -3234,15 +3222,7 @@ function startBootstrapRequest() {
     const key = MAP[path];
     if (key && !used.has(key) && Date.now() - t0 < 20000) {
       used.add(key);
-      if (servedCache) {
-        if(key==='notifications'){
-          await window.__dlBoot;
-          const part=freshNotices;freshNotices=null;
-          if(part?.body?.ok)return part.body;
-          if(!part)return orig(path,params,opts)
-        }
-      }
-      else if (key === 'orders') {
+      if (key === 'orders') {
         await Promise.race([window.__dlBoot, new Promise(resolve => setTimeout(resolve, 1200))]);
       } else await window.__dlBoot;
       const p = parts && parts[key];
@@ -3590,10 +3570,97 @@ function resetDelivery(){
   deliverySession=null;
   document.getElementById('dl-ship-body').replaceChildren()
 }
+const favorites=new Set(), changingStars=new Set();
+let favSequence=0, favWrite=0, eventSequence=0;
+function favoriteButton(pid){
+  return `<button class="dl-star" type="button" aria-label="Избранное" aria-pressed="${favorites.has(String(pid))}" data-star="${escapeAttr(pid)}"><svg class="icon"><use href="#icon-heart"/></svg></button>`;
+}
+function paintStars(){
+  for(const btn of document.querySelectorAll('[data-star]')){
+    btn.setAttribute('aria-pressed',String(favorites.has(btn.dataset.star)));
+    btn.disabled=changingStars.has(btn.dataset.star);
+  }
+  const badge=document.getElementById('fav-total');
+  badge.hidden=!favorites.size; badge.textContent=favorites.size||'';
+}
+function emptyStars(){
+  document.getElementById('fav-list').textContent='Нажмите сердечко у товара в каталоге, чтобы сохранить его здесь.';
+}
+async function loadStars(full=false){
+  const seq=++favSequence, rev=favWrite, list=document.getElementById('fav-list');
+  try{
+    const d=await apiFetch('/api/me/shop/favorites',full?{full:1}:{},{timeoutMs:8500,retries:0});
+    if(seq!==favSequence)return;
+    if(rev!==favWrite){if(full)return loadStars(true);return}
+    if(!Array.isArray(d.ids))throw Error();
+    favorites.clear();for(const id of d.ids)favorites.add(String(id));
+    if(full){
+      list.innerHTML=d.items.map(p=>`<div class="fav-row"><button class="fav-item" type="button" data-fav-prod="${escapeAttr(p.id)}" ${p.removed?'disabled':''}>${p.photo?`<img ${previewAttributes(p.photo,180)} loading="lazy" alt="">`:''}<span><b>${escapeHtml(p.name)}</b><small>${p.removed?'':p.stock?Number(p.price).toLocaleString('ru-RU')+' ₽':'Нет в наличии'}</small></span></button>${favoriteButton(p.id)}</div>`).join('');
+      if(!d.items.length)emptyStars()
+    }
+    paintStars()
+  }catch{
+    if(full&&seq===favSequence)list.innerHTML='<button class="ship-use" onclick="openFavorites()">Не удалось загрузить. Повторить</button>'
+  }
+}
+function openFavorites(){
+  openSheet('favorites');
+  document.getElementById('fav-list').textContent='Загружаем избранное…';
+  loadStars(true)
+}
+function showFavorite(id){
+  catalogDetailCache.delete(String(id));
+  openCatalogProduct(String(id)).catch(()=>showToast('Не удалось открыть товар'))
+}
+document.addEventListener('click',async e=>{
+  const btn=e.target.closest('[data-star],[data-fav-prod]');
+  if(!btn)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  if(btn.dataset.favProd)return showFavorite(btn.dataset.favProd);
+  const pid=btn.dataset.star,on=!favorites.has(pid);
+  if(changingStars.has(pid))return;
+  changingStars.add(pid);paintStars();
+  try{
+    const d=await apiPost('/api/me/shop/favorites',{pid,on});
+    if(!d.ok){showToast(d.error||'Попробуйте ещё раз');return}
+    ++favWrite;
+    if(on)favorites.add(pid);else favorites.delete(pid);
+    if(!on){
+      for(const el of document.querySelectorAll('.fav-row [data-star]'))if(el.dataset.star===pid)el.closest('.fav-row').remove();
+      if(!favorites.size)emptyStars()
+    }
+    hapticImpact('light');showToast(on?'Сохранили в избранном':'Убрали из избранного')
+  }catch{showToast('Проверьте соединение');loadStars(currentOpenSheetId==='favorites')}
+  finally{changingStars.delete(pid);paintStars()}
+},true);
+async function followShop(id){
+ const seq=++eventSequence;
+ try{
+   const d=await apiFetch('/api/me/shop/event',{id},{retries:0});
+   if(seq!==eventSequence)return;
+   if(d.kind==='price')return showFavorite(d.ref);
+   if(d.kind==='confirm'||d.kind==='address')return openDelivery(d.ref);
+   closeSheet();
+   if(d.kind==='weight')return window.DLSupport.open(d.ref,'weight');
+   switchTab('orders');
+   if(!ordersCache.some(o=>String(o.id)===d.ref))await loadOrders(true);
+   if(seq===eventSequence)openOrderDetail(d.ref)
+ }catch{showToast('Проверьте уведомление в приложении')}
+}
+window.addEventListener('dl-ready',()=>{
+ loadStars();
+ const url=new URL(location.href),id=url.searchParams.get('shop_event');
+ if(id&&/^\d+$/.test(id)){
+   followShop(id);url.searchParams.delete('shop_event');
+   try{history.replaceState(history.state,'',url)}catch{}
+ }
+},{once:true});
+
 function deliveryAction(order){
   const locked=order.delivery_locked??(matchStep(order.status)>=2);
-  const title=locked?'Данные для доставки':order.delivery_saved?'Изменить данные доставки':'Указать адрес доставки заранее';
-  const subtitle=locked?'Изменить данные можно только через поддержку':order.delivery_saved?'Адрес сохранён для этого заказа':'Так мы быстрее передадим посылку в ПВЗ';
+  const pending=order.delivery_check==='pending'&&matchStep(order.status)<6;
+  const title=pending?'Подтвердить адрес доставки':locked?'Данные для доставки':order.delivery_saved?'Изменить данные доставки':'Указать адрес доставки заранее';
+  const subtitle=pending?'Проверьте получателя и ПВЗ':order.delivery_check==='approved'?'Адрес подтверждён':locked?'Изменить данные можно только через поддержку':order.delivery_saved?'Адрес сохранён для этого заказа':'Так мы быстрее передадим посылку в ПВЗ';
   return `<button type="button" class="op-card op-delivery" onclick="openDelivery(this.closest('#order-page').dataset.orderId)">
     <span class="ship-pin"><svg class="icon"><use href="#icon-map-pin"/></svg></span>
     <span><b>${title}</b><small>${subtitle}</small></span><svg class="icon"><use href="#icon-chevron-right"/></svg></button>`
@@ -3608,7 +3675,7 @@ function refreshDeliveryButton(id,fields){
     if(current)current.outerHTML=deliveryAction(order)
   }
 }
-async function openDelivery(orderId='',fromProfile=false){
+async function openDelivery(orderId='',fromProfile=false,edit=false){
   const id=String(orderId);
   resetDelivery();
   const s=deliverySession={id,request:new AbortController()};
@@ -3635,7 +3702,7 @@ async function openDelivery(orderId='',fromProfile=false){
     retry.onclick=()=>openDelivery(id,fromProfile);box.append(retry);return
   }finally{clearTimeout(timeout)}
   const profile=d.profile,a=id?d.address:profile;
-  if(id)refreshDeliveryButton(id,{delivery_saved:!!a,delivery_locked:d.locked});
+  if(id)refreshDeliveryButton(id,{delivery_saved:!!a,delivery_locked:d.locked,delivery_check:d.review?.state});
   const icon=name=>`<svg class="icon"><use href="#icon-${name}"/></svg>`;
   const payment=`<div class="ship-notice ship-fee">${icon('package')}<div><strong>Доставка до ПВЗ оплачивается отдельно</strong>Мы рассчитаем стоимость и напишем вам, сколько и как оплатить.</div></div>`;
   const disclosure=(cls,symbol,title,text)=>`<details class="ship-detail ${cls}">
@@ -3647,6 +3714,34 @@ async function openDelivery(orderId='',fromProfile=false){
     ${disclosure('ship-avito','package','5Post и Авито · без страховки','Оформление проходит через Авито. Если выберете этот способ, мы пришлём ссылку на объявление. Заранее здесь можно указать только Яндекс или СДЭК.')}
   </div>`;
   const back=fromProfile?`<button type="button" class="ship-use" data-ship-back>${icon('chevron-left')} К данным профиля</button>`:'';
+  if(id&&a&&d.review?.state==='pending'&&!edit){
+    box.innerHTML=`<section class="dl-verify-address"><h3>Всё верно с доставкой?</h3>
+     <p>Проверьте данные перед отправкой заказа № ${escapeHtml(id)}.</p>
+     <div class="ship-summary"><strong>${a.carrier==='cdek'?'СДЭК':'Яндекс Доставка'} · ${escapeHtml(a.city)}</strong>
+     ${escapeHtml(a.full_name)}<br>ПВЗ · ${escapeHtml(a.pickup)}<br>${escapeHtml(a.phone)}</div>
+     ${payment}${hints}
+     <button type="button" class="btn btn-primary btn-block" data-choice="approved">Всё верно</button>
+     <button type="button" class="ship-use" data-choice="help">Связаться с поддержкой</button>
+     ${d.locked?'':'<button class="ship-use" data-choice="edit">Изменить данные</button>'}</section>${back}`;
+    if(fromProfile)box.querySelector('[data-ship-back]').onclick=()=>openDelivery();
+    for(const b of box.querySelectorAll('[data-choice]'))b.onclick=async()=>{
+      const answer=b.dataset.choice;
+      if(answer==='edit')return openDelivery(id,fromProfile,true);
+      const buttons=box.querySelectorAll('[data-choice]');
+      buttons.forEach(v=>v.disabled=true);
+      try{
+        const r=await apiPost('/api/me/shop/review',{oid:id,answer,revision:a.revision,token:d.review.token});
+        if(s!==deliverySession)return;
+        if(!r.ok){showToast(r.error||'Повторите позже');if(r.__status===409)openDelivery(id,fromProfile);return}
+        refreshDeliveryButton(id,{delivery_check:answer});
+        closeSheet();
+        if(answer==='help')window.DLSupport.open(id,'delivery');
+        else showToast('Спасибо! Адрес подтверждён')
+      }catch{showToast('Не удалось проверить ответ. Откройте заказ заново')}
+      finally{buttons.forEach(v=>v.disabled=false)}
+    };
+    return
+  }
   if(id&&d.locked){
     box.innerHTML=`<p class="ship-note">Посылка уже прибыла на наш склад в США. Теперь добавить или изменить данные этого заказа можно только через поддержку.</p>
       <div class="ship-summary">${a?`<strong>${a.carrier==='cdek'?'СДЭК':'Яндекс Доставка'} · ${escapeHtml(a.city)}</strong>${escapeHtml(a.full_name)}<br>ПВЗ · ${escapeHtml(a.pickup)}<br>${escapeHtml(a.phone)}`:'Для этого заказа данные не указаны.'}</div>
@@ -4728,6 +4823,17 @@ function notificationsEmptyHTML() {
   return `<div class="empty-state"><h3>Пока нет уведомлений</h3><p>Здесь будут появляться изменения статусов, начисления Dollies и другие события.</p></div>`;
 }
 function notificationRowHTML(n) {
+  if(n.type==='shop'){
+    const price=n.extra?.kind==='price',lines=String(n.body||'').split('\n');
+    return `<div class="notification-premium-card ${n.read?'':'unread'}" role="button" tabindex="0" data-shop="${Number(n.extra?.event)}">
+      ${n.read?'':'<span class="notification-premium-unread"></span>'}
+      <div class="notification-premium-icon"><svg class="icon"><use href="#icon-${price?'heart':'package'}"/></svg></div>
+      <div style="flex:1;min-width:0"><div class="notification-premium-title">${escapeHtml(n.title)}</div>
+      <div class="notification-premium-body">${escapeHtml(lines.shift())}</div>
+      <span class="shop-money">${escapeHtml(lines.join(' '))}</span>
+      <div class="notification-premium-time">${formatNotifTime(n.created_at)}</div></div>
+      <svg class="icon"><use href="#icon-chevron-right"/></svg></div>`
+  }
   return `
     <div class="notification-premium-card ${n.read ? '' : 'unread'}" ${n.type==='support'?'role="button" tabindex="0" data-support-notice="1" style="cursor:pointer"':''}>
       ${n.read ? '' : '<span class="notification-premium-unread"></span>'}
@@ -4743,6 +4849,8 @@ function notificationRowHTML(n) {
 }
 const notificationsBox=document.getElementById('notifications-content');
 function goToSupportNotice(event){
+ const shop=event.target.closest('[data-shop]');
+ if(shop&&(event.type==='click'||['Enter',' '].includes(event.key))){event.preventDefault();followShop(shop.dataset.shop);return}
  if(!event.target.closest('[data-support-notice]'))return;
  if(event.type==='keydown'&&!['Enter',' '].includes(event.key))return;
  event.preventDefault();closeSheet();window.DLSupport?.open()
@@ -4771,7 +4879,8 @@ async function loadNotifications(markRead) {
     }
     if ((markRead || currentOpenSheetId === 'notifications') && data.unread_count > 0) {
       const support_upto=Math.max(0,...items.filter(n=>n.type==='support').map(n=>Number(n.extra?.mid)||0));
-      const result = await apiPost('/api/me/notifications/read', {support_upto});
+      const shop_upto=Math.max(0,...items.filter(n=>n.type==='shop').map(n=>Number(n.extra?.event)||0));
+      const result = await apiPost('/api/me/notifications/read', {support_upto,shop_upto});
       if(revision===notificationsRevision&&result?.ok){window.dlOtherUnread=false;window.seenHelpAlert=support_upto}
       if (revision === notificationsRevision && result?.ok && dot) dot.hidden = true;
     }
@@ -6136,7 +6245,7 @@ function bindCatalogGalleries(root) {
 /* Полноэкранный просмотр фото — используем существующий лайтбокс */
 let catalogLightboxProductId = null;
 function catalogLightboxPhotos() {
-  const p = catalogCache.find(x => String(x.id) === String(catalogLightboxProductId));
+  const p = catalogCache.find(x => String(x.id) === String(catalogLightboxProductId)) || catalogDetailCache.get(String(catalogLightboxProductId))?.product;
   return p ? catalogImages(p).map(url => ({ url, review: null })) : [];
 }
 function openCatalogLightbox(productId, index) {
@@ -6162,7 +6271,7 @@ function catalogCardHTML(p) {
   const pid = escapeAttr(String(p.id));
   return `
     <article class="catalog-card">
-      ${catalogGalleryHTML(p, 'card')}
+      ${catalogGalleryHTML(p, 'card')}${favoriteButton(p.id)}
       <div class="catalog-card-body">
         <div class="catalog-card-title">${escapeHtml(p.name)}</div>
         <div class="catalog-price">${escapeHtml(formatRub(p.price))}</div>
@@ -6260,7 +6369,7 @@ function catalogDetailHTML(p) {
       <h2>${escapeHtml(p.name)}</h2>
       <button class="sheet-close-btn" onclick="closeSheet()" aria-label="Закрыть"><svg class="icon"><use href="#icon-x"/></svg></button>
     </div>
-    ${catalogGalleryHTML(p, 'detail')}
+    ${catalogGalleryHTML(p, 'detail')}${favoriteButton(p.id)}
     <div class="catalog-detail-price">${escapeHtml(formatRub(p.price))}</div>
     ${catalogDescriptionHTML(p)}
     ${p.size ? `<div class="info-row"><svg class="icon"><use href="#icon-layers"/></svg>Размер: <b>&nbsp;${escapeHtml(p.size)}</b></div>` : ''}
@@ -6391,7 +6500,7 @@ async function openCatalogProduct(productId) {
   }
 }
 function openCatalogRequest(productId) {
-  const p = catalogCache.find(x => String(x.id) === String(productId));
+  const p = catalogCache.find(x => String(x.id) === String(productId)) || catalogDetailCache.get(String(productId))?.product;
   if (!p) { showToast('Кукла недоступна'); loadCatalog(false); return; }
   catalogCurrentProduct = p;
   catalogRequestQty = 1;
@@ -8973,7 +9082,7 @@ window.addEventListener('unhandledrejection', (e) => {
       : `<svg class="icon"><use href="#icon-bell"/></svg> Сообщить о поступлении`;
   }
   function syncWaitButtons(pid) {
-    const p = catalogCache.find(x => String(x.id) === String(pid));
+    const p = catalogCache.find(x => String(x.id) === String(pid)) || catalogDetailCache.get(String(pid))?.product;
     if (!p) return;
     document.querySelectorAll(`[data-wait-btn="${CSS.escape(String(pid))}"]`).forEach(btn => {
       btn.classList.toggle('on', !!p.waitlisted);
@@ -8997,7 +9106,7 @@ window.addEventListener('unhandledrejection', (e) => {
     return `
       <article class="catalog-card ${oos ? 'oos' : ''}">
         <div class="cat-media">
-          ${catalogGalleryHTML(p, 'card')}
+          ${catalogGalleryHTML(p, 'card')}${favoriteButton(p.id)}
           ${oos ? '<span class="cat-oos-badge">Нет в наличии</span>' : ''}
         </div>
         <div class="catalog-card-body">
@@ -9026,7 +9135,7 @@ window.addEventListener('unhandledrejection', (e) => {
         <button class="sheet-close-btn" onclick="closeSheet()" aria-label="Закрыть"><svg class="icon"><use href="#icon-x"/></svg></button>
       </div>
       <div class="cat-media detail">
-        ${catalogGalleryHTML(p, 'detail')}
+        ${catalogGalleryHTML(p, 'detail')}${favoriteButton(p.id)}
         ${oos ? '<span class="cat-oos-badge">Нет в наличии</span>' : ''}
       </div>
       <div class="catalog-detail-price ${oos ? 'oos' : ''}">${escapeHtml(formatRub(p.price))}</div>
@@ -9053,7 +9162,7 @@ window.addEventListener('unhandledrejection', (e) => {
   /* Заявку на отсутствующую куклу не открываем */
   const origOpenCatalogRequest = window.openCatalogRequest;
   window.openCatalogRequest = function (productId) {
-    const p = catalogCache.find(x => String(x.id) === String(productId));
+    const p = catalogCache.find(x => String(x.id) === String(productId)) || catalogDetailCache.get(String(productId))?.product;
     if (isOOS(p)) { showToast('Этой куклы сейчас нет в наличии'); return; }
     return origOpenCatalogRequest(productId);
   };
@@ -9063,7 +9172,7 @@ window.addEventListener('unhandledrejection', (e) => {
     event?.preventDefault?.();
     event?.stopPropagation?.();
     const pid = String(productId);
-    const p = catalogCache.find(x => String(x.id) === pid);
+    const p = catalogCache.find(x => String(x.id) === pid) || catalogDetailCache.get(pid)?.product;
     if (!p || waitInFlight.has(pid)) return;
     if (!userId) { showToast('Откройте приложение из Telegram'); return; }
     const subscribe = !p.waitlisted;
@@ -10332,7 +10441,7 @@ window.addEventListener('unhandledrejection', (e) => {
     return `
       <article class="catalog-card ${oos ? 'oos' : ''}">
         <div class="cat-media">
-          ${catalogGalleryHTML(p, 'card')}
+          ${catalogGalleryHTML(p, 'card')}${favoriteButton(p.id)}
           ${oos ? '<span class="cat-oos-badge">Нет в наличии</span>' : ''}
           ${saleBadge(p)}
         </div>
@@ -10424,7 +10533,7 @@ window.addEventListener('unhandledrejection', (e) => {
         <button class="sheet-close-btn" onclick="closeSheet()" aria-label="Закрыть"><svg class="icon"><use href="#icon-x"/></svg></button>
       </div>
       <div class="cat-media detail">
-        ${catalogGalleryHTML(p, 'detail')}
+        ${catalogGalleryHTML(p, 'detail')}${favoriteButton(p.id)}
         ${oos ? '<span class="cat-oos-badge">Нет в наличии</span>' : ''}
         ${saleBadge(p)}
       </div>
@@ -11109,7 +11218,7 @@ window.addEventListener('unhandledrejection', (e) => {
   };
 
   window.openCatalogSizeChart = function (productId) {
-    const p = catalogCache.find(x => String(x.id) === String(productId));
+    const p = catalogCache.find(x => String(x.id) === String(productId)) || catalogDetailCache.get(String(productId))?.product;
     const n = p ? catalogImages(p).length : 0;
     if (!n) return;
     openCatalogLightbox(productId, n - 1);   // таблица мерок — последнее фото товара
@@ -11314,7 +11423,7 @@ window.addEventListener('unhandledrejection', (e) => {
   const variantSel = {};          // id товара → { ключ группы: значение }
   const groups = p => (Array.isArray(p?.option_groups) ? p.option_groups : []);
   const sel = pid => (variantSel[String(pid)] = variantSel[String(pid)] || {});
-  const findProduct = pid => catalogCache.find(x => String(x.id) === String(pid))
+  const findProduct = pid => catalogCache.find(x => String(x.id) === String(pid)) || catalogDetailCache.get(String(pid))?.product
     || (catalogCurrentProduct && String(catalogCurrentProduct.id) === String(pid) ? catalogCurrentProduct : null);
 
   function countWord(label, n) {
@@ -11885,7 +11994,7 @@ window.addEventListener('unhandledrejection', (e) => {
 
   /* Полноэкранный просмотр — оригиналы фото */
   window.catalogLightboxPhotos = function () {
-    const p = catalogCache.find(x => String(x.id) === String(catalogLightboxProductId));
+    const p = catalogCache.find(x => String(x.id) === String(catalogLightboxProductId)) || catalogDetailCache.get(String(catalogLightboxProductId))?.product;
     return p ? files(p, 'detail').map(f => ({ url: orig(f), review: null })) : [];
   };
 
@@ -11995,7 +12104,7 @@ window.addEventListener('unhandledrejection', (e) => {
 
   /* 1. Сразу показываем сохранённые данные */
   try {
-    const st = JSON.parse(localStorage.getItem(KEY) || 'null');
+    const st = JSON.parse(sessionStorage.getItem(KEY) || 'null');
     if (st && typeof st.balance === 'number') {
       loyaltyBalance = st.balance;
       loyaltyRewards = st.rewards || loyaltyRewards;
@@ -12012,11 +12121,11 @@ window.addEventListener('unhandledrejection', (e) => {
     const r = origUpdate.apply(this, arguments);
     if (typeof loyaltyBalance === 'number') {
       try {
-        const st = JSON.parse(localStorage.getItem(KEY) || '{}');
+        const st = JSON.parse(sessionStorage.getItem(KEY) || '{}');
         st.balance = loyaltyBalance;
         st.rewards = loyaltyRewards || null;
         st.first = !!firstOrderCompleted;
-        localStorage.setItem(KEY, JSON.stringify(st));
+        sessionStorage.setItem(KEY, JSON.stringify(st));
       } catch (_) {}
     }
     return r;
@@ -12095,7 +12204,7 @@ window.addEventListener('unhandledrejection', (e) => {
   /* ---------- 3. Отзывы с прошлого раза — сразу на экране ---------- */
   const KEY = 'dl_reviews_v1_' + userId;
   try {
-    const st = JSON.parse(localStorage.getItem(KEY) || 'null');
+    const st = JSON.parse(sessionStorage.getItem(KEY) || 'null');
     if (st && Array.isArray(st.list) && st.list.length && st.sort === reviewSort && !reviewsLoadedOnce) {
       reviewListCache = st.list;
       reviewsLoadedSort = st.sort;
@@ -12116,9 +12225,9 @@ window.addEventListener('unhandledrejection', (e) => {
     const r = await request;
     if (reviewsLoadInflight || revision !== reviewsRevision || reviewsLoadedSort !== reviewSort) return r;
     try {
-      if (reviewsLoadedOnce && !reviewListCache.length) localStorage.removeItem(KEY);
+      if (reviewsLoadedOnce && !reviewListCache.length) sessionStorage.removeItem(KEY);
       if (reviewsLoadedOnce && reviewListCache.length) {
-        localStorage.setItem(KEY, JSON.stringify({
+        sessionStorage.setItem(KEY, JSON.stringify({
           list: reviewListCache.slice(0, 30), mine: myReviewsCache, el: reviewableOrdersCache,
           stats: lastReviewsStats, more: lastReviewsHasMore, sort: reviewSort,
         }));
@@ -12620,7 +12729,7 @@ window.addEventListener('unhandledrejection', (e) => {
     const img = catalogImages(p)[0];
     const sale = Number(p.discount_percent) > 0 && Number(p.old_price) > Number(p.price);
     return `<div class="rec-card" data-media-key="${escapeAttr(p.id)}" role="button" tabindex="0" onclick="openRecommended('${escapeAttr(String(p.id))}')">
-      <span class="rec-heart" onclick="event.stopPropagation();comingSoon('Избранное')"><svg class="icon"><use href="#icon-heart"/></svg></span>
+      ${favoriteButton(p.id)}
       <div class="rec-img">${img ? `<img ${previewAttributes(img, 480)} alt="" loading="lazy" decoding="async">` : ''}</div>
       <div class="rec-name">${escapeHtml(p.name)}</div>
       <div class="rec-price">${escapeHtml(formatRub(p.price))}${sale ? `<s>${escapeHtml(formatRub(p.old_price))}</s>` : ''}</div>
@@ -14169,12 +14278,12 @@ async function sync(s){
   if(previous&&d.more&&s.last>previous)s.again=true;
   s.ready=true;
   if(initial&&s.openProduct){productHelp(s,s.openProduct);s.openProduct=null}
-  else if(initial&&s.oid&&s.intent==='delivery'){
-    s.topic='Данные для доставки';
-    s.caseTitle='Доставка · заказ № '+s.oid;
+  else if(initial&&s.oid&&['delivery','weight'].includes(s.intent)){
+    s.topic=s.intent==='weight'?'Оплата веса':'Данные для доставки';
+    s.caseTitle=s.topic+' · заказ № '+s.oid;
     const field=Q('#msg');
     if(!field.value.trim()){
-      field.value='Здравствуйте! Хочу уточнить данные для доставки по этому заказу.';
+      field.value=s.intent==='weight'?'Здравствуйте! Подскажите, пожалуйста, как оплатить вес заказа.':'Здравствуйте! Хочу уточнить данные для доставки по этому заказу.';
       field.dispatchEvent(new Event('input',{bubbles:true}))
     }
     controls()
