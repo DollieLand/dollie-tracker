@@ -2062,7 +2062,7 @@ try {
   </div>
   <div class="preloader-text">Открываем DollieLand…</div>
   <button type="button" id="boot-retry" hidden>Попробовать снова</button>
-  <small class="build-number">DollieLand · v9.5</small>
+  <small class="build-number">DollieLand · v9.7</small>
 </div>
 
 <div class="consent-gate" id="consent-gate" role="dialog" aria-modal="true" aria-label="Согласие с условиями использования">
@@ -4182,14 +4182,15 @@ function updateOrderImage(current, next) {
     try { await probe.decode?.(); } catch (_) {}
     if (!current.isConnected || pendingOrderImages.get(current) !== probe || !probe.naturalWidth) return;
     pendingOrderImages.delete(current);
-    probe.alt = img.alt;
+    for (const attr of img.attributes) {
+      if (!['src','srcset','loading'].includes(attr.name)) probe.setAttribute(attr.name,attr.value);
+    }
     img.replaceWith(probe);
     current.replaceWith(next);
   };
   probe.onerror = () => {
     if (current.isConnected && pendingOrderImages.get(current) === probe) {
       pendingOrderImages.delete(current);
-      current.replaceWith(next);
     }
   };
   probe.src = img.getAttribute('src');
@@ -12649,7 +12650,6 @@ html.dl-chatting #dl-chat{position:absolute;inset:0;transform:translateZ(0)}
 html.dl-chatting body>:not(#dl-chat){visibility:hidden!important;pointer-events:none!important}
 html.dl-chatting .app,html.dl-chatting #theme-decorations,html.dl-chatting .bottom-nav,html.dl-chatting #order-page{opacity:0!important;pointer-events:none!important}
 html.dl-chatting .app *,html.dl-chatting #theme-decorations *{animation-play-state:paused!important}
-@media(prefers-reduced-motion:no-preference){#dl-chat:not([hidden]){animation:dl-chat-in .26s cubic-bezier(.2,.8,.2,1)}@keyframes dl-chat-in{from{opacity:0;transform:translate3d(0,12px,0)}}}
 
 </style><div id="dl-chat" hidden></div><template id="dl-chat-style"><style>
 *{box-sizing:border-box}:host{margin:0;font:15px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#f8e6ec;color:#361e2b;--rose:#d9417b;--ink:#361e2b;--muted:#907784;--line:#f2e3eb;--pink:#fff1f6}button,input,textarea,select{font:inherit;color:inherit}button{border:none;background:none;cursor:pointer;padding:0;display:inline-flex;align-items:center;justify-content:center;gap:7px}button:hover{filter:brightness(.965)}button:active{opacity:.7}b,strong{font-weight:650}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #ec6998}input,textarea{min-width:0;background:transparent;border:0;outline:0}input::placeholder,textarea::placeholder{color:#ac94a1}svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:middle}img{display:block;object-fit:contain}h1,h2,h3,p{margin:0}small,.sm{font-size:13px;color:var(--muted)}.c{color:var(--rose)}.grow{flex:1;min-width:0}.row{display:flex;align-items:center;gap:10px}.spread{display:flex;align-items:center;justify-content:space-between}.v{display:flex;flex-direction:column}.badge{display:flex;justify-content:center;align-items:center;font-size:11px;font-weight:700;background:#e64d82;color:white;border-radius:50%;height:20px;min-width:20px}.brand{font:italic bold 26px Georgia;color:#e6588b;letter-spacing:-.7px}.brand sup{font-size:14px;margin-left:3px}.panel{border:1px solid #fffcfe;border-radius:22px;background:#fffbfd;box-shadow:0 5px 16px #a7376510}.stars{color:#ffb4d2;position:absolute;right:35px;top:3px;font:90px Georgia}.stars:before,.stars:after{content:'✦';position:absolute;font-size:39px;left:-32px;top:52px}.stars:after{font-size:27px;top:10px;left:68px}.pill{padding:5px 13px;border-radius:30px;background:#fffbfc;color:var(--rose);font-size:13px;font-weight:650;box-shadow:0 3px 6px #cc467213}.pill svg,.link svg{width:15px;height:15px}
@@ -12841,9 +12841,6 @@ button:disabled{opacity:.55;cursor:default}.primary{flex-shrink:0}.voicebox{back
  .phone .welcome,.down-btn{animation:dl-appear .19s ease-out}
  @keyframes dl-sheet{from{transform:translateY(45px);opacity:.2}}
  @keyframes dl-appear{from{opacity:0}}
- .phone .sheetdim.kb,.phone .sheetdim.kb .sheet{animation:none}.phone .sheetdim.kb{opacity:0;pointer-events:none}.phone .sheetdim.kb.go{opacity:1;pointer-events:auto;transition:opacity .3s ease-out}
- .sheetdim{transition:none}.sheet{will-change:transform,opacity;backface-visibility:hidden}
- img.fade{opacity:0;transition:opacity .25s ease}img.fade.in{opacity:1}
  .composer .mic:not(.held .mic){transition:transform .19s cubic-bezier(.21,.89,.34,1)}
 }
 @media(prefers-reduced-motion:reduce){.mic>svg,.recording .mic{transition:none}}
@@ -12857,7 +12854,6 @@ button:disabled{opacity:.55;cursor:default}.primary{flex-shrink:0}.voicebox{back
 :host{background:#fff8fb;display:block;touch-action:manipulation}
 .phone{height:var(--visible-chat,100%);max-height:100%;margin:0 auto;overflow:hidden;isolation:isolate}
 .phone .head{padding-top:calc(10px + var(--safe-t,env(safe-area-inset-top,0px)))}
-.phone.typing{--safe-b:0px}
 .phone.typing .composer,.phone.small .composer{padding-block:7px}
 .phone.typing .capture,.phone.small .capture{top:7px}
 .phone.typing .voice-bin,.phone.small .voice-bin{top:7px}
@@ -13036,6 +13032,39 @@ button:disabled{opacity:.55;cursor:default}.primary{flex-shrink:0}.voicebox{back
 .phone .qtop h2,.qanswer b,.qanswer p,.qlist .qrow span,.accepted{overflow-wrap:anywhere}
 .phone .accepted{text-align:center;line-height:1.45;color:#8f2f56;padding:9px 14px}
 .phone .welcome:has(.topic-btn:nth-child(7)){margin-top:0}
+/* One animation owner per layer. The header stays fixed during keyboard resizing. */
+.phone .head,.phone .composer{backdrop-filter:none;-webkit-backdrop-filter:none}
+.phone .head{background:#fff8fb}
+.phone .sheetdim,.phone .sheet{animation:none!important}
+.phone .sheetdim.under-keyboard{height:var(--rest-chat,100%);bottom:auto}
+.phone .leaving{position:absolute;inset:0;background:#39132955;z-index:5;display:flex;align-items:flex-end;pointer-events:none;overflow:hidden}
+.phone .leaving .sheet{pointer-events:none}
+.phone .thread .welcome{margin-block:auto}
+.phone .thumb,.phone .qpic,.phone .clipimg,.phone .qsmall{background-color:#f9eaf1}
+.phone img.chat-img:not(.loaded):not(.problem){opacity:0}
+.phone img.chat-img.loaded,.phone .reply .thumb img.loaded,.phone .clipimg.loaded{opacity:1;transition:none}
+.phone img.chat-img.reveal.loaded{transition:opacity .17s ease-out}
+.photo-stage{margin-top:27px;height:min(62vh,540px);max-height:calc(var(--rest-chat,100vh) - 145px);position:relative;overflow:hidden;border-radius:16px;background:#fcf4f8}
+.photo-stage img{width:100%;height:100%;position:absolute;inset:0;object-fit:contain;display:block;margin:0;max-height:none}
+.photo-stage .qfull{background:#fcf4f8}
+.photo-status{position:absolute;left:8px;right:8px;bottom:10px;text-align:center;padding:8px;border-radius:16px;color:#823d60;background:#fff9fcf2;font-size:14px}
+.photo-status:empty{display:none}
+@media(prefers-reduced-motion:reduce){.phone img.chat-img.reveal.loaded{transition:none}}
+
+/* Collapse the welcome header continuously without changing the order of the tiles. */
+.phone:not(.small) .thread .welcome{--k:var(--compact,0);padding-block:calc(20px - 16px * var(--k)) calc(28px - 24px * var(--k))}
+.phone:not(.small) .welcome .welcome-logo{height:calc(72px * (1 - var(--k)));margin-bottom:calc(15px * (1 - var(--k)));opacity:calc(1 - 1.6 * var(--k));transform:scale(calc(1 - .3 * var(--k)));transform-origin:center top;pointer-events:none}
+.phone:not(.small) .welcome p{max-height:calc(50px * (1 - var(--k)));overflow:hidden;opacity:calc(1 - 1.6 * var(--k));margin-block:calc(8px * (1 - var(--k))) calc(28px - 21px * var(--k))}
+.phone:not(.small) .welcome h2{transform:scale(calc(1 - .22 * var(--k)))}
+.phone:not(.small) .welcome .topic-grid{gap:calc(12px - 5px * var(--k))}
+.phone:not(.small) .welcome .topic-btn{min-height:calc(112px - 46px * var(--k));padding-block:calc(14px - 10px * var(--k));gap:calc(10px - 6px * var(--k))}
+.phone:not(.small) .welcome .topic-icon{width:calc(50px - 18px * var(--k));height:calc(50px - 18px * var(--k));border-radius:calc(17px - 6px * var(--k))}
+.phone:not(.small) .welcome .topic-icon svg{transform:scale(calc(1 - .28 * var(--k)))}
+.phone .leaving.under-keyboard{height:var(--rest-chat,100%);bottom:auto}
+.phone .sheet .results .pick{content-visibility:visible}
+
+.phone.chat-bg{max-height:none}
+.phone .photo-stage{margin-top:34px}
 </style></template><script>
 (()=>{
 'use strict';
@@ -13061,11 +13090,32 @@ const logo=`<svg class="dl-mark" viewBox="0 0 80 80" aria-hidden="true" focusabl
 function pic(url,cl='thumb'){
  const source=url?assetUrl(url):'';
  const small=cl==='thumb'?window.dlThumbUrl?.(source,160):null;
- const image=source?`<img loading="${cl==='thumb'?'lazy':'eager'}" decoding="async" src="${esc(small||source)}" ${small?'data-fallback="'+esc(source)+'"':''} alt="">`:I('box');
+ const image=source?`<img class="chat-img" loading="${cl==='thumb'?'lazy':'eager'}" decoding="async" src="${esc(small||source)}" ${small?'data-fallback="'+esc(source)+'"':''} alt="">`:I('box');
  return `<span class="${cl}">${image}</span>`
 }
-root.addEventListener('load',e=>{
- if(e.target.matches?.('img.clipimg,.reply .thumb img'))e.target.classList.add('loaded')
+// A decoded thumbnail stays mounted across steps and acknowledgements.
+function reusePictures(before,after){
+ const pool=new Map();
+ for(const img of all('img.chat-img[src]',before))pool.set(img.src,img);
+ for(const img of all('img.chat-img[src]',after)){
+   const old=pool.get(img.src);
+   if(old&&old.naturalWidth){pool.delete(img.src);img.replaceWith(old)}
+ }
+}
+const seenPictures=new Set();
+root.addEventListener('load',async e=>{
+ const img=e.target;
+ if(!img.matches?.('img.chat-img')||img.classList.contains('loaded'))return;
+ const src=img.src;
+ try{await img.decode?.()}catch{}
+ if(!img.isConnected||!img.naturalWidth||img.src!==src)return;
+ const key=src.length<1024?src:null;
+ if(key&&!seenPictures.has(key)&&!src.startsWith('blob:')){
+    img.classList.add('reveal');
+    seenPictures.add(key);
+    if(seenPictures.size>100)seenPictures.delete(seenPictures.values().next().value)
+ }
+ img.classList.remove('problem');img.classList.add('loaded')
 },true);
 root.addEventListener('error',e=>{
  const img=e.target;
@@ -13076,7 +13126,7 @@ root.addEventListener('error',e=>{
  if(img.matches('.clipimg')){
    img.classList.add('problem');img.alt='Открыть фотографию';return
  }
- if(img.closest('.pic,.thumb,.hero'))img.outerHTML=I('box')
+ if(img.closest('.pic,.thumb,.hero,.qpic'))img.outerHTML=I('box')
 },true);
 
 const avatar=u=>`<span class="avatar" style="background:${['#fbe3ee','#ede5fa','#ddf1ed','#ffe7de','#e9eaff'][Number(u.uid)%5]}">${esc(u.name.split(' ').slice(0,2).map(s=>s[0]).join('').toUpperCase())}</span>`;
@@ -13120,14 +13170,50 @@ async function api(action,body,s=state,binary=false,custom=''){
    throw e
  }finally{clearTimeout(timeout);s?.abort.signal.removeEventListener('abort',stop)}
 }
-function closeSheet(){
- modal++;cleanup?.();cleanup=null;Q('.sheetdim')?.remove()
+let departing;
+function removeDeparture(){
+ if(departing){departing.remove();departing=null}
+}
+function closeSheet(immediate=false){
+ modal++;cleanup?.();cleanup=null;removeDeparture();
+ const d=Q('.sheetdim');
+ if(!d)return;
+ if(immediate||staff||document.hidden||reduced.matches||!d.animate){d.remove();return}
+ departing=d;
+ d.inert=true;d.setAttribute('aria-hidden','true');
+ d.classList.replace('sheetdim','leaving');
+ const panel=Q('.sheet',d);
+ for(const el of all('[data-a],[id]',d)){el.removeAttribute('data-a');el.removeAttribute('id')}
+ const fade=motion(d,[{opacity:getComputedStyle(d).opacity},{opacity:0}],160,'ease-in');
+ motion(panel,[{transform:getComputedStyle(panel).transform},{transform:'translate3d(0,48px,0)'}],165,'ease-in');
+ fade.oncancel=fade.onfinish=()=>{d.remove();if(departing===d)departing=null}
 }
 function sheet(html){
- const swapping=!!Q('.sheetdim'),kb=/^(INPUT|TEXTAREA)$/.test(root.activeElement?.tagName||'');
- root.activeElement?.blur();closeSheet();settleViewport();
- Q('article').insertAdjacentHTML('beforeend',`<div class="sheetdim${swapping?' swap':''}${kb?' kb':''}"><section class="sheet" role="dialog" aria-modal="true"><div class="handle"></div>${btn('close',I('close'),'close','','Закрыть')}${html}</section></div>`);
- if(kb){const d=Q('.sheetdim'),m=modal,t0=Date.now(),go=()=>{if(m!==modal||!d.isConnected)return;if(state?.height&&state.restHeight-state.height>92&&Date.now()-t0<600)return setTimeout(go,60);requestAnimationFrame(()=>d.classList.add('go'))};setTimeout(go,220)}
+ removeDeparture();
+ const active=root.activeElement;
+ let d=Q('.sheetdim');
+ const old=d&&Q('.sheet',d),top=old?.getBoundingClientRect().top;
+ modal++;cleanup?.();cleanup=null;
+ active?.blur();
+ if(!d){
+   d=document.createElement('div');d.className='sheetdim';Q('article').append(d)
+ }
+ // A sheet opened from the keyboard goes directly to its resting edge.
+ if(!staff&&state?.restHeight-state?.height>92)d.classList.add('under-keyboard');
+ const panel=document.createElement('section');
+ panel.className='sheet';panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');
+ panel.innerHTML=`<div class="handle"></div>${btn('close',I('close'),'close','','Закрыть')}${html}`;
+ if(old)reusePictures(old,panel);
+ d.replaceChildren(panel);
+ const list=Q('.results',panel);
+ if(list&&!staff)list.style.setProperty('--list-max',Math.max(65,(d.classList.contains('under-keyboard')?state.restHeight:state.drawHeight)-228)+'px');
+ if(!staff){
+   if(!old)motion(d,[{opacity:0},{opacity:1}],160,'ease-out');
+   const dy=old?top-panel.getBoundingClientRect().top:Math.min(96,panel.offsetHeight*.38);
+   if(Math.abs(dy)>1)motion(panel,[{transform:'translate3d(0,'+dy+'px,0)'},{transform:'none'}],old?200:245,'cubic-bezier(.2,.72,.23,1)');
+   if(old)motion(Q('.qlist,.qanswer',panel),[{opacity:.4},{opacity:1}],145)
+ }
+ settleViewport();
  return modal
 }
 function showBadge(n){
@@ -13181,7 +13267,7 @@ function composer(){
  <input type="file" id="upload" accept="image/jpeg,image/png,image/webp,application/pdf" hidden>`
 }
 function dispose(){
- closeSheet();
+ closeSheet(true);
  if(!state)return;
  clearVoice(state);state.resize?.disconnect();
  state.abort.abort();state.photos?.disconnect();state.audio?.pause();
@@ -13198,10 +13284,10 @@ function back(){
   if(!confirm('Есть неотправленные сообщения. Закрыть чат и удалить их?'))return true
  }
  if(host.__closing)return true;
- rememberPage(state);root.activeElement?.blur();
+ rememberPage(state);root.activeElement?.blur();unfreezePage();
  const done=()=>{host.__closing=0;dispose();root.replaceChildren();host.hidden=true;unfreezePage();syncBackButton()};
  if(reduced.matches||!host.animate||document.hidden){done();return true}
- host.__closing=1;host.style.pointerEvents='none';
+ host.__closing=()=>{an.onfinish=an.oncancel=null;fin()};host.style.pointerEvents='none';
  const an=host.animate([{opacity:1,transform:'translate3d(0,0,0)'},{opacity:0,transform:'translate3d(0,14px,0)'}],{duration:200,easing:'cubic-bezier(.4,0,.8,.4)',fill:'forwards'});
  const fin=()=>{an.cancel();host.style.removeProperty('pointer-events');done()};
  an.onfinish=fin;an.oncancel=()=>{if(host.__closing)fin()};
@@ -13235,46 +13321,62 @@ function unfreezePage(){
  document.body.scrollTop=p.body;
  window.scrollTo({top:p.y,left:p.x,behavior:'instant'})
 }
-function updateChatSize(){
+// Coalesce resize, focus and scroll. Native small steps are used directly.
+// For a jump, keep one critically damped trajectory, including across reversals.
+function updateChatSize(now=performance.now()){
  fitFrame=0;
- const phone=Q('.phone');
- if(host.hidden||!state||!phone)return;
+ const s=state,phone=Q('.phone');
+ if(host.hidden||!s||!phone||host.__closing)return;
  const vv=window.visualViewport;
- // In Safari offsetTop can still contain the old keyboard displacement after blur.
- // The opaque host never moves. Limit the inner panel to the actual visible height.
  const full=host.clientHeight||innerHeight;
- const reported=vv&&vv.scale<=1.02&&vv.height>100?vv.height:full;
- const h=Math.round(Math.min(full,reported));
+ const zoom=vv&&vv.scale>1.02;
+ const h=Math.round(Math.min(full,!zoom&&vv?.height>100?vv.height:full));
  const width=Math.round(vv?.width||innerWidth);
- const sameWidth=state.layoutWidth===width;
- if(!sameWidth){state.layoutWidth=width;state.restHeight=full}
- state.restHeight=Math.max(state.restHeight,full);
- const typing=state.restHeight-h>92;
- const key=[h,width,typing].join('|');
- if(state.layoutKey===key)return;
- state.layoutKey=key;
- const oldH=state.height;state.height=h;
- const rail=Q('.rail'),shift=oldH-h;
- // When WebKit reports just one large resize, bridge the missing frames.
- // Continuous visualViewport events already contain the keyboard animation.
- const changedMode=phone.classList.contains('typing')!==typing;
- const moving=rail&&state.railMove?.playState==='running';
- const dock=Q('.composer');
- const oldTop=dock&&iosTouch&&!reduced.matches?dock.getBoundingClientRect().top:null;
- state.railMove?.cancel();
- host.style.setProperty('--visible-chat',h+'px');
- host.style.setProperty('--list-max',Math.max(65,h-228)+'px');
- phone.classList.toggle('typing',typing);
- phone.classList.toggle('small',h<560||(typing&&h<740));
- phone.classList.toggle('tiny',h<433);
- if(state.bottom&&(state.last||state.pending.size))end();
- if(rail&&sameWidth&&oldTop!=null&&!Q('.sheetdim:not(.kb)')&&!state.rec&&state.bottom&&
-    (Math.abs(shift)>85||moving||changedMode)){
-   const from=oldTop-dock.getBoundingClientRect().top;
-   if(Math.abs(from)<=1)return;
-   state.railMove=motion(rail,[{transform:'translate3d(0,'+from+'px,0)'},{transform:'translate3d(0,0,0)'}],
-    moving?220:340,'cubic-bezier(.32,.72,.32,1)')
+ const reset=s.layoutWidth!==width||!s.drawHeight;
+ if(reset){s.layoutWidth=width;s.restHeight=full}
+ s.restHeight=Math.max(s.restHeight,full);
+ const prev=s.height;
+ s.height=h;
+ if(!reset&&prev===h&&!s.moving&&s.full===full&&!Q('.sheetdim.under-keyboard :focus',phone))return;
+ s.full=full;
+ if(s.lastRest!==s.restHeight){s.lastRest=s.restHeight;phone.style.setProperty('--rest-chat',s.restHeight+'px')}
+ const gap=h-s.drawHeight;
+ const animate=!reset&&!zoom&&!reduced.matches&&!document.hidden&&
+    (iosTouch||navigator.maxTouchPoints||root.activeElement)&&
+    (s.moving||Math.abs(gap)>27);
+ let next=h;
+ if(animate){
+   const delta=now-(s.frameTime||0);
+   const dt=s.moving?Math.min(.05,Math.max(0,delta)/1000):.010;
+   if(prev!==h){
+     s.rate=Math.abs(prev-h)<85?68:34;
+   }
+   const w=s.rate||34,x=-gap,v=Math.sign(s.speed)===Math.sign(gap)?s.speed:0;
+   const c=v+w*x,f=Math.exp(-w*dt);
+   const offset=(x+c*dt)*f;
+   if(Math.sign(offset)===Math.sign(x)&&Math.abs(offset)>.32){
+     next=h+offset;s.speed=(v-w*c*dt)*f
+   }
  }
+ s.moving=next!==h;
+ if(!s.moving)s.speed=0;
+ s.frameTime=now;s.drawHeight=next;
+ // Only resize the flex container. No new animation, transform or DOM rebuild per event.
+ const short=s.restHeight<560;
+ const cut=Math.max(0,s.restHeight-next);
+ phone.style.height=next.toFixed(2)+'px';
+ phone.classList.toggle('typing',cut>92);
+ phone.classList.toggle('small',short);
+ phone.classList.toggle('tiny',s.restHeight<433);
+ const welcome=Q('.welcome',phone);
+ if(welcome)welcome.style.setProperty('--compact',Math.min(1,cut/Math.min(264,Math.max(120,s.restHeight-565))).toFixed(3));
+ const bar=Q('.composer',phone);
+ if(bar)bar.style.paddingBottom='calc(7px + var(--safe-b,0px) * '+Math.max(0,1-cut/90).toFixed(3)+')';
+ const locked=Q('.sheetdim.under-keyboard',phone);
+ if(locked&&(cut<=1||locked.contains(root.activeElement)))locked.classList.remove('under-keyboard');
+ const list=Q('.sheetdim:not(.under-keyboard) .results',phone);
+ if(list)list.style.setProperty('--list-max',Math.max(65,next-228)+'px');
+ if(s.moving)fit()
 }
 function fit(){
  if(host.hidden||fitFrame)return;
@@ -13292,13 +13394,12 @@ function focusField(el){
   const rect=el.getBoundingClientRect();
   el.style.opacity='0';
   el.style.transform='translateY('+Math.min(0,Math.round(innerHeight*.28-rect.top))+'px)';
-  requestAnimationFrame(()=>{el.style.removeProperty('transform');el.style.removeProperty('opacity')})
+  queueMicrotask(()=>{el.style.removeProperty('transform');el.style.removeProperty('opacity')})
  }
  el.focus({preventScroll:true});
  settleViewport()
 }
-(function(){const show=i=>i.classList.add('in'),prep=i=>{if(i.__f)return;i.__f=1;if(i.complete&&i.naturalWidth)return;i.classList.add('fade');i.addEventListener('load',()=>requestAnimationFrame(()=>show(i)),{once:true});i.addEventListener('error',()=>show(i),{once:true})};
-new MutationObserver(m=>m.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType!==1)return;n.tagName==='IMG'?prep(n):n.querySelectorAll&&n.querySelectorAll('img').forEach(prep)}))).observe(root,{childList:true,subtree:true})})();
+
 root.addEventListener('focusin',settleViewport);
 root.addEventListener('focusout',settleViewport);
 root.addEventListener('pointerdown',e=>{
@@ -13391,11 +13492,13 @@ function observePhotos(s,t){
    }
  },{root:t,rootMargin:'220px'});
  const loadPhoto=el=>safe(async()=>{
-   try{el.src=await blob(s,el.dataset.photo)}
+   try{const url=await blob(s,el.dataset.photo);if(s===state&&el.isConnected&&el.src!==url)el.src=url}
    catch(e){if(s===state){delete el.dataset.wait;el.classList.add('problem');el.alt='Нажмите, чтобы открыть фото'}}
  });
  for(const el of all('[data-photo]:not([data-wait])',t)){
-  el.dataset.wait='1';if(s.photos)s.photos.observe(el);else loadPhoto(el)
+  el.dataset.wait='1';
+  if(s.urls.has(+el.dataset.photo)){el.src=s.urls.get(+el.dataset.photo);continue}
+  if(s.photos)s.photos.observe(el);else loadPhoto(el)
  }
 }
 function batch(s,d,older=false){
@@ -13452,11 +13555,12 @@ function batch(s,d,older=false){
 }
 
 function select(uid,oid){
+ if(host.__closing)host.__closing();
  if(!host.hidden&&state&&!staff)return;
  if(state?.pending.size){toast('Проверьте отправку сообщений');return}
  if(staff&&state?.user&&Q('.client textarea')?.value!==state.user.note&&!confirm('Заметка не сохранена. Перейти без сохранения?'))return;
  dispose();
- const s=state={uid,auth:staff?null:sessionKey(),orders:[],urls:new Map(),messages:new Map(),pending:new Map(),confirmed:new Map(),abort:new AbortController(),oid:oid||'',bottom:true,last:0,read:0};
+ const s=state={uid,auth:staff?null:sessionKey(),orders:[],urls:new Map(),downloads:new Map(),messages:new Map(),pending:new Map(),confirmed:new Map(),abort:new AbortController(),oid:oid||'',bottom:true,last:0,read:0};
  if(staff){Q('.admin').classList.add('selected');Q('.admin').classList.remove('showcard');Q('.client').innerHTML='';drawList()}
  else{
    freezePage();host.hidden=false;layout();updateChatSize();syncBackButton()
@@ -13466,7 +13570,7 @@ function select(uid,oid){
  <div class="rail"><div class="thread chat-bg" role="log" aria-busy="true"><div class="loading" role="status" aria-label="Загружаем переписку"><i></i><i></i><i></i></div></div>${composer()}</div>`;
  Q('.quick-menu').disabled=true;Q('.mic').disabled=true;
  Q('[data-a="attach"]').disabled=true;
- motion(area,[{opacity:.42,transform:'translate3d(36px,0,0)'},{opacity:1,transform:'translate3d(0,0,0)'}],255);
+ motion(area,[{opacity:.9,transform:'translate3d(18px,0,0)'},{opacity:1,transform:'translate3d(0,0,0)'}],255);
  safe(()=>sync(s))
 }
 function summary(o){
@@ -13474,24 +13578,48 @@ function summary(o){
 }
 function price(o){return `<div class="price">${money(o.price)} <del>${money(o.original)}</del></div>`}
 function productTile(item,key=''){
- const source=item.thumb?'data:image/jpeg;base64,'+item.thumb:item.preview||'';
- const img=source?`<img src="${esc(source)}" alt="">`:I('box');
+ const source=item.thumb?'data:image/jpeg;base64,'+item.thumb:item.preview?assetUrl(item.preview):'';
+ const small=item.preview&&!item.thumb&&window.dlThumbUrl?.(source,160);
+ const img=source?`<img class="chat-img" decoding="async" src="${esc(small||source)}" ${small?'data-fallback="'+esc(source)+'"':''} alt="">`:I('box');
  const row=`<span class="qpic">${img}</span><span class="qinfo"><small>Товар из каталога</small><b>${esc(item.name)}</b></span>`;
  return key&&source?btn('card-photo',row+I('right'),'qcard',key,'Открыть фото · '+item.name):'<div class="qcard">'+row+'</div>'
 }
-async function viewCard(s,key){
- const id='catalog-'+key;
- const k=sheet('<p>Открываем фото…</p>');
+async function viewPhoto(s,key,button,card){
+ const thumb=Q('img',button)||Q('.photo-stage img');
+ const local=s.pending.get(key);
+ if(local&&!local.url&&!thumb?.naturalWidth)return toast('Фото ещё загружается');
+ const k=sheet('<div class="photo-stage"><div class="photo-status" role="status"></div></div>');
+ const stage=Q('.photo-stage'),status=Q('.photo-status',stage);
+ if(thumb?.naturalWidth){
+   const image=new Image();image.src=thumb.currentSrc||thumb.src;image.alt='';stage.prepend(image)
+ }
+ const show=setTimeout(()=>{if(k===modal)status.textContent='Загружаем фото…'},thumb?.naturalWidth?1400:250);
  try{
-  if(!s.urls.has(id)){
-   const image=await api('card/'+encodeURIComponent(key),null,s,true);
-   if(state!==s||modal!==k)return;
-   if(!s.urls.has(id))s.urls.set(id,URL.createObjectURL(image))
-  }
-  if(k===modal)sheet(`<img class="qfull" alt="Фото товара" src="${s.urls.get(id)}">`)
- }catch{if(state===s&&modal===k)sheet('<h2>Фото недоступно</h2>'+btn('card-photo','Повторить','secondary',key))}
+   const url=local?(card?thumb?.src:local.url):await mediaUrl(s,card?'catalog-'+key:+key,(card?'card/':'file/')+encodeURIComponent(key));
+   if(state!==s||k!==modal)return;
+   if(!url)throw new Error('Нет изображения');
+   const full=new Image();full.alt=card?'Фото товара':'Фотография';full.className='qfull';
+   await new Promise((ok,fail)=>{full.onload=ok;full.onerror=fail;full.src=url});
+   try{await full.decode?.()}catch{}
+   if(state!==s||k!==modal)return;
+   if(!full.naturalWidth)throw new Error('Не удалось открыть фото');
+   status.textContent='';
+   const small=Q('img',stage);
+   stage.insertBefore(full,status);
+   const transition=motion(full,[{opacity:0},{opacity:1}],160,'ease-out');
+   if(transition)transition.onfinish=()=>small?.remove();else small?.remove();
+   if(!card){
+      const target=all('.clipimg').find(image=>image.dataset.photo===String(key));
+      if(target&&!target.naturalWidth)target.src=url
+   }
+ }catch{
+   const id=card?'catalog-'+key:+key;
+   if(!local&&state===s&&s.urls.has(id)&&modal===k){
+      URL.revokeObjectURL(s.urls.get(id));s.urls.delete(id)
+   }
+   if(state===s&&modal===k)status.innerHTML='Фото недоступно '+btn(card?'card-photo':'photo','Повторить','link',key)
+ }finally{clearTimeout(show)}
 }
-
 function message(m){
  if(m.kind==='accepted')return `<div data-id="${m.id}" class="today accepted">${esc(m.text)}</div>`;
  if(m.question&&m.text?.startsWith('Вопрос о товаре «'+m.question.name+'»\n')){
@@ -13503,20 +13631,24 @@ function message(m){
  const o=m.order;
  let body=o?btn('order',`${pic(o.photo)}<div class="grow"><b>Заказ № ${esc(o.id)}</b><small>${esc(o.title)}</small></div>`,'reply',o.id):m.kind==='order'?'<small>Заказ недоступен</small>':'';
  if(m.question)body+=productTile(m.question,m.id);
- if(m.kind==='photo')body+=btn('photo',`<img class="clipimg" data-photo="${m.id}" alt="Фотография" style="width:210px;height:176px">`,'',m.id);
+ if(m.kind==='photo')body+=btn('photo',`<img class="clipimg chat-img" data-photo="${m.id}" alt="Фотография" style="width:210px;height:176px">`,'',m.id);
  if(m.kind==='file')body+=btn('pdf',I('clip')+esc(m.filename),'link',m.id);
  if(m.kind==='voice')body+=`<div class="audio">${btn('play',I('play'),'play',m.id,'Голосовое сообщение')}<div class="grow"><div class="wave">${[4,8,12,17,8,11,21,24,17,8,4,9,16,12,20,13,9,6,12,19,23,11,13,8,4,13,20,16,9,6,10,14,9,4,8,5].map(x=>`<i style="height:${x}px"></i>`).join('')}</div><div class="voice-info">${m.seconds?Math.floor(m.seconds/60)+':'+String(m.seconds%60).padStart(2,'0'):'Голосовое'}</div></div></div>`;
  return `<div data-id="${m.id}" class="bubble ${mine?'out':''}">${body}${m.text&&body&&!o?'<br>':''}${esc(m.text)}${meta}</div>`
 }
-async function blob(s,id){
- if(!s.urls.has(+id)){
-   const data=await api('file/'+id,null,s,true);
-   if(s!==state)throw new DOMException('Закрыто','AbortError');
-   if(!s.urls.has(+id))s.urls.set(+id,URL.createObjectURL(data))
+async function mediaUrl(s,id,path){
+ if(s.urls.has(id))return s.urls.get(id);
+ if(!s.downloads.has(id)){
+   const job=api(path,null,s,true).then(data=>{
+     if(s!==state)throw new DOMException('Закрыто','AbortError');
+     if(!s.urls.has(id))s.urls.set(id,URL.createObjectURL(data));
+     return s.urls.get(id)
+   }).finally(()=>s.downloads.delete(id));
+   s.downloads.set(id,job)
  }
- return s.urls.get(+id)
+ return s.downloads.get(id)
 }
-
+function blob(s,id){return mediaUrl(s,+id,'file/'+encodeURIComponent(id))}
 // A single page in memory, scoped to the current signed-in session. No read receipts during preload.
 let preview=null,preloadTimer=0;
 function sessionKey(){
@@ -13553,6 +13685,7 @@ function warmThread(){
 }
 function clearWarm(){
  clearTimeout(preloadTimer);
+ if(preview?.photos)for(const url of preview.photos.values())URL.revokeObjectURL(url);
  preview?.abort.abort();preview=null
 }
 function rememberPage(s){
@@ -13561,12 +13694,19 @@ function rememberPage(s){
  clearWarm();
  const items=[...s.messages.values()].sort((a,b)=>a.id-b.id).slice(-40);
  const data={items,more:!!Q('.earlier')||s.messages.size>items.length,orders:s.orders,online:s.online,seen:s.seen};
- const job=preview={abort:new AbortController(),uid:s.uid,auth:s.auth,at:Date.now(),reopen:true,task:Promise.resolve(data)};
+ // Hand off only the last few private photos to the same short-lived session.
+ const photos=new Map();
+ for(const item of items.filter(m=>m.kind==='photo').slice(-4)){
+   const id=+item.id;
+   if(s.urls.has(id)){photos.set(id,s.urls.get(id));s.urls.delete(id)}
+ }
+ const job=preview={abort:new AbortController(),uid:s.uid,auth:s.auth,at:Date.now(),reopen:true,photos,task:Promise.resolve(data)};
  preloadTimer=setTimeout(()=>{if(preview===job)clearWarm()},15000)
 }
 async function firstPage(s){
  if(preview&&preview.uid===s.uid&&preview.auth===s.auth&&Date.now()-preview.at<60000){
   const job=preview;preview=null;clearTimeout(preloadTimer);
+  if(job.photos)for(const [id,url] of job.photos)s.urls.set(id,url);
   const cancel=()=>job.abort.abort();
   s.abort.signal.addEventListener('abort',cancel,{once:true});
   const data=await job.task;
@@ -13602,7 +13742,7 @@ async function sync(s){
    t.setAttribute('aria-busy','false');
    Q('.quick-menu').disabled=false;Q('.mic').disabled=false;
    Q('[data-a="attach"]').disabled=false;
-   trackBottom(s);
+   trackBottom(s);s.full=0;fit();
    if(s.oid&&!s.orders.some(o=>o.id===s.oid))s.oid='';
    controls()
   }
@@ -13614,7 +13754,7 @@ async function sync(s){
   batch(s,d);s.ready=true;
   if(initial&&s.openProduct){productHelp(s,s.openProduct);s.openProduct=null}
   else if(initial&&s.oid)subtopics(s,0,s.orders.find(o=>o.id===s.oid));
-  if(initial)motion(Q('.welcome',t)||Q('.stack',t),[{opacity:0,transform:'translate3d(0,13px,0)'},{opacity:1,transform:'none'}],230);
+  if(initial&&!d.items.length)motion(Q('.welcome',t),[{opacity:.6,transform:'translate3d(0,6px,0)'},{opacity:1,transform:'none'}],150);
   if(!s.again&&s.bottom&&s.last&&!Q('.sheetdim')&&!document.hidden&&(!staff||!matchMedia('(max-width:999px)').matches||Q('.selected:not(.showcard)'))&&(s.read<s.last||Date.now()-s.heartbeat>30000)){
    const mid=s.last;
    await api('read',{id:mid},s);
@@ -13803,8 +13943,10 @@ async function chooseProduct(s){
   s.choices=found;
   next=0;
   results.scrollTop=0;
-  results.replaceChildren();
   if(!found.length){results.innerHTML='<p>Ничего не найдено. Можно написать название товара.</p>';return}
+  if(results.firstChild?.nodeType===Node.TEXT_NODE)results.textContent='';
+  const keep=new Set(found.slice(0,12).map(p=>nodes.get(String(p.id))).filter(Boolean));
+  for(const child of [...results.children])if(!keep.has(child))child.remove();
   appendPage()
  }
  function appendPage(){
@@ -13818,12 +13960,15 @@ async function chooseProduct(s){
       node=tmpl.content.firstElementChild;
       nodes.set(id,node)
     }
-    node.dataset.key=String(next);fragment.append(node)
+    node.dataset.key=String(next);
+    if(results.children[next]!==node){
+      if(results.children[next])results.insertBefore(node,results.children[next]);else fragment.append(node)
+    }
   }
   results.append(fragment)
  }
  results.addEventListener('scroll',()=>{
-   if(!frame&&s.choices&&next<s.choices.length&&results.scrollTop+results.clientHeight>=results.scrollHeight-190)appendPage()
+   if(k===modal&&!frame&&s.choices&&next<s.choices.length&&results.scrollTop+results.clientHeight>=results.scrollHeight-190)appendPage()
  },{passive:true});
  search.oninput=()=>{if(!frame)frame=requestAnimationFrame(draw)};
  cleanup=()=>{cancelAnimationFrame(frame);nodes.clear();s.choices=null};
@@ -13841,11 +13986,14 @@ function controls(){
  if(img){
    if(!preview){preview=document.createElement('img');preview.className='qsmall';preview.alt='';bar.prepend(preview)}
    if(preview.dataset.pid!==s.product.pid){
+    if(preview.src){const fresh=preview.cloneNode(false);preview.replaceWith(fresh);preview=fresh}
+    preview.className='qsmall chat-img';
     preview.dataset.pid=s.product.pid;preview.hidden=false;
     const url=assetUrl(img);preview.onerror=()=>{if(preview.src!==url){preview.src=url;preview.onerror=()=>preview.hidden=true}else preview.hidden=true};preview.src=window.dlThumbUrl?.(url,160)||url
    }
  }else preview?.remove();
  const name=[s.topic,o?'Заказ № '+o.id:'',s.file?(s.voice?'Голосовое сообщение':s.file.name):''].filter(Boolean).join(' · ');
+ const entering=bar.hidden&&!!name;
  if(bar.hidden!==!name)bar.hidden=!name;
  const text=Q('.grow',bar);if(text.textContent!==name)text.textContent=name;
  const send=!!(name||raw),button=Q('.mic');
@@ -13854,6 +14002,9 @@ function controls(){
   button.ariaLabel=send?'Отправить':'Голосовое сообщение'
  }
  if(s.bottom&&name&&s.last&&!bar.hidden&&s.lastLabel!==name)end();
+ if(entering&&!staff){
+   motion(bar,[{opacity:.5,transform:'translate3d(0,12px,0)'},{opacity:1,transform:'none'}],170)
+ }
  s.lastLabel=name
 }
 function put(t){
@@ -13870,7 +14021,7 @@ function ack(s,item,id,card){
  }
  if(card&&Q('.qcard',el)){
   const existing=Q('.qcard',el);
-  if(!card.thumb||!Q('img',existing)||existing.tagName!=='BUTTON'||!Q('img',existing).naturalWidth)existing.outerHTML=productTile(card,id)
+  if(card.thumb&&(!Q('img',existing)||existing.tagName!=='BUTTON'))existing.outerHTML=productTile(card,id)
  }
  s.confirmed.set(id,el);
  el.classList.remove('waiting','failed');el.dataset.id=String(id);
@@ -13955,6 +14106,10 @@ function send(s){
  const mark=Q('.meta',el);mark.innerHTML=time(ts)+I('clock');
  const img=Q('[data-photo]',el);
  if(img){img.dataset.wait='1';img.src=url}
+ const shown=Q('.attachbar .qsmall.loaded'),card=Q('.qpic img',el);
+ if(shown&&card&&shown.src===card.src){
+    shown.classList.remove('qsmall');shown.onerror=null;card.replaceWith(shown)
+ }
  s.pending.set(key,{key,form,ts,el,url});
  input.value='';input.placeholder='Сообщение…';s.product=null;s.guide=null;s.topic='';s.oid='';s.file=null;s.voice=false;s.fileKey='';
  controls();s.bottom=true;settle(s,old,[el]);
@@ -14290,11 +14445,8 @@ async function click(el){
  case 'upload':closeSheet();Q('#upload').click();return;
  case 'detach':s.product=null;s.guide=null;s.topic='';if(!staff)Q('#msg').placeholder='Сообщение…';s.oid='';s.file=null;s.voice=false;s.fileKey='';return controls();
  case 'play':return play(s,el,key);
- case 'card-photo':return viewCard(s,key);
- case 'photo':{
-  const k=sheet('<p>Открываем фото…</p>'),url=await blob(s,key);
-  if(k===modal)sheet(`<img src="${url}" alt="Фотография" style="width:100%;max-height:70vh">`);return
- }
+ case 'card-photo':return viewPhoto(s,key,el,true);
+ case 'photo':return viewPhoto(s,key,el,false);
  case 'pdf':{
   const url=await blob(s,key),a=document.createElement('a');a.href=url;a.download=s.messages.get(+key).filename;a.click();return
  }
