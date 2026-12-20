@@ -1,5 +1,5 @@
 // Кешируем только оболочку этого приложения. Данные пользователей сюда не попадают.
-const VERSION = 'dl-v9.6';
+const VERSION = 'dl-v9.7';
 const scope = self.registration.scope;
 const key = path => new URL(path, scope).href;
 const page = key('./index.html');
@@ -19,7 +19,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     const names = await caches.keys();
-    await Promise.all(names.filter(name => /^dl-v(?:[1-9]|8\.1|9\.[12345])$/.test(name)).map(name => caches.delete(name)));
+    await Promise.all(names.filter(name => /^dl-v(?:[1-9]|8\.1|9\.[123456])$/.test(name)).map(name => caches.delete(name)));
     await self.clients.claim();
   })());
 });
