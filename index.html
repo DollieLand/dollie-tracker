@@ -12841,6 +12841,9 @@ button:disabled{opacity:.55;cursor:default}.primary{flex-shrink:0}.voicebox{back
  .phone .welcome,.down-btn{animation:dl-appear .19s ease-out}
  @keyframes dl-sheet{from{transform:translateY(45px);opacity:.2}}
  @keyframes dl-appear{from{opacity:0}}
+ .phone .sheetdim.kb{animation:dl-appear .34s ease-out}.phone .sheetdim.kb .sheet{animation:dl-appear .34s ease-out}
+ .sheetdim{transition:none}.sheet{will-change:transform,opacity;backface-visibility:hidden}
+ img.fade{opacity:0;transition:opacity .25s ease}img.fade.in{opacity:1}
  .composer .mic:not(.held .mic){transition:transform .19s cubic-bezier(.21,.89,.34,1)}
 }
 @media(prefers-reduced-motion:reduce){.mic>svg,.recording .mic{transition:none}}
@@ -13121,9 +13124,9 @@ function closeSheet(){
  modal++;cleanup?.();cleanup=null;Q('.sheetdim')?.remove()
 }
 function sheet(html){
- const swapping=!!Q('.sheetdim');
+ const swapping=!!Q('.sheetdim'),kb=/^(INPUT|TEXTAREA)$/.test(root.activeElement?.tagName||'');
  root.activeElement?.blur();closeSheet();settleViewport();
- Q('article').insertAdjacentHTML('beforeend',`<div class="sheetdim${swapping?' swap':''}"><section class="sheet" role="dialog" aria-modal="true"><div class="handle"></div>${btn('close',I('close'),'close','','Закрыть')}${html}</section></div>`);
+ Q('article').insertAdjacentHTML('beforeend',`<div class="sheetdim${swapping?' swap':''}${kb?' kb':''}"><section class="sheet" role="dialog" aria-modal="true"><div class="handle"></div>${btn('close',I('close'),'close','','Закрыть')}${html}</section></div>`);
  return modal
 }
 function showBadge(n){
@@ -13285,6 +13288,8 @@ function focusField(el){
  el.focus({preventScroll:true});
  settleViewport()
 }
+(function(){const show=i=>i.classList.add('in'),prep=i=>{if(i.__f)return;i.__f=1;if(i.complete&&i.naturalWidth)return;i.classList.add('fade');i.addEventListener('load',()=>requestAnimationFrame(()=>show(i)),{once:true});i.addEventListener('error',()=>show(i),{once:true})};
+new MutationObserver(m=>m.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType!==1)return;n.tagName==='IMG'?prep(n):n.querySelectorAll&&n.querySelectorAll('img').forEach(prep)}))).observe(root,{childList:true,subtree:true})})();
 root.addEventListener('focusin',settleViewport);
 root.addEventListener('focusout',settleViewport);
 root.addEventListener('pointerdown',e=>{
