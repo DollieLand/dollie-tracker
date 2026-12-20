@@ -2062,7 +2062,7 @@ try {
   </div>
   <div class="preloader-text">Открываем DollieLand…</div>
   <button type="button" id="boot-retry" hidden>Попробовать снова</button>
-  <small class="build-number">DollieLand · v9.8</small>
+  <small class="build-number">DollieLand · v9.9</small>
 </div>
 
 <div class="consent-gate" id="consent-gate" role="dialog" aria-modal="true" aria-label="Согласие с условиями использования">
@@ -13084,6 +13084,34 @@ button:disabled{opacity:.55;cursor:default}.primary{flex-shrink:0}.voicebox{back
 .phone .case-result time{font-size:11px;font-weight:400;color:#937886}
 @media(max-width:365px){.phone .topic-note .topic-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.phone .topic-note .topic-btn{min-height:36px;font-size:12px}}
 
+
+.phone .case-result{display:block;width:min(100%,360px);max-width:100%;padding:0;background:#fff;border-radius:20px;box-shadow:0 2px 6px #86446108}
+.phone .resolution{display:flex;align-items:center;gap:7px;padding:10px 12px;border-bottom:1px solid #f8e8f0;text-align:left}
+.phone .resolution time{margin-left:auto;white-space:nowrap;flex:none}
+.phone .rate-prompt{padding:12px 8px 7px;text-align:center;color:#422231;font-size:15px}
+.phone .rating-stars{display:flex;justify-content:center;align-items:center;gap:2px;margin:4px auto 0}
+.phone .rating-stars button{width:44px;height:44px;display:grid;place-items:center;touch-action:manipulation}
+.phone .rating-stars svg{display:block;width:31px;height:31px;background:none;border-radius:0;padding:0;color:#e67aa0;fill:#fff6fa;stroke:currentColor;transition:transform .16s ease}
+.phone .rating-stars .star-on svg{fill:#ef588e;color:#ef588e}
+.phone .rating-stars button:active svg{transform:scale(.88)}
+.phone .rated{display:flex;align-items:center;justify-content:center;gap:10px;font-size:13px;padding:0 0 4px}
+.phone .rated .rating-stars{margin:0}
+.phone .rated svg{width:18px;height:18px}
+.phone .rating-form{text-align:center}
+.phone .rating-form h2{padding:0 22px;margin-bottom:6px}
+.phone .rating-form p{font-size:14px;color:#8f687b;margin:0 auto 10px;overflow-wrap:anywhere}
+.phone .rating-form .score-text{font-size:14px;color:#b7265c;font-weight:600;min-height:20px}
+.phone .rating-form label{display:block;text-align:left;margin:16px 0 0;font-weight:600;font-size:14px}
+.phone .rating-form label span{font-size:13px;color:#926e7e;font-weight:400;margin-left:4px}
+.phone .rating-form textarea{display:block;width:100%;height:88px;margin:7px 0 0;padding:12px;border:1px solid #efd6e2;border-radius:16px;background:#fff9fc;font-size:16px;resize:none;line-height:1.32;color:#412436}
+.phone .rating-form textarea:focus{border-color:#e97aa1;outline:none}
+.phone .rating-form .primary{border-radius:24px;margin-top:12px}
+.phone .rating-form :disabled{opacity:.6}
+.phone .rating-error{font-size:14px;color:#b92054}
+.phone.typing .rating-form textarea{height:64px}
+.phone.typing .rating-form p{display:none}
+@media(prefers-reduced-motion:reduce){.phone .rating-stars svg{transition:none}}
+
 </style></template><script>
 (()=>{
 'use strict';
@@ -13528,7 +13556,7 @@ function batch(s,d,older=false){
  if(rows.length){
    const h=older?t.scrollHeight:0,old=older?null:beforeAppend(s);
    if(older)Q('.earlier',t)?.remove();
-   Q('.empty',t)?.remove();showTopicNote();
+   Q('.empty',t)?.remove();
    const frag=document.createDocumentFragment(),added=[];
    let prev=older?null:s.day;
    const first=older?Q('[data-id]:not([data-local])',f):null;
@@ -13641,8 +13669,79 @@ async function viewPhoto(s,key,button,card){
    if(state===s&&modal===k)status.innerHTML='Фото недоступно '+btn(card?'card-photo':'photo','Повторить','link',key)
  }finally{clearTimeout(show)}
 }
+function ratingStars(score,action='',mid=0){
+ return [1,2,3,4,5].map(n=>{
+   const cl=n<=score?'star-on':'';
+   if(!action)return `<span class="${cl}">${I('star')}</span>`;
+   return `<button type="button" class="${cl}" data-a="${action}" data-key="${n}" data-mid="${mid}" aria-pressed="${n===score}" aria-label="${n} из 5">${I('star')}</button>`
+ }).join('')
+}
+function ratePrompt(m){
+ const rating=m.rating;
+ if(rating)return `<div class="rated"><div class="rating-stars" aria-label="Ваша оценка ${rating.score} из 5">${ratingStars(rating.score)}</div><b>Спасибо за оценку!</b></div>`;
+ return `<strong>Как оцените работу поддержки?</strong><div class="rating-stars" role="group" aria-label="Оцените работу поддержки">${ratingStars(0,'rate',m.id)}</div>`
+}
+function applyRating(s,entry){
+ const m=s.messages.get(+entry.closed_mid);
+ if(!m||m.kind!=='resolved'||m.rating)return;
+ m.rating=entry;
+ delete m.draftRating;
+ const box=Q('.case-result[data-id="'+m.id+'"] .rate-prompt');
+ if(!box)return;
+ const t=Q('.thread'),top=box.getBoundingClientRect().bottom,wasBottom=s.bottom;
+ box.innerHTML=ratePrompt(m);
+ if(wasBottom)end();
+ else if(top<=t.getBoundingClientRect().top)t.scrollTop+=box.getBoundingClientRect().bottom-top
+}
+function rateDialog(s,id,score){
+ const m=s.messages.get(id);
+ if(!m||m.kind!=='resolved'||m.rating||m.draftRating?.busy)return;
+ const draft=m.draftRating||{comment:''};
+ m.draftRating=draft;
+ const k=sheet(`<div class="rating-form"><h2>Оцените поддержку</h2><p>${esc(m.text.replace(/^Вопрос закрыт · /,''))}</p>
+   <div class="rating-stars" role="group" aria-label="Оценка от 1 до 5"></div>
+   <div class="score-text" role="status"></div>
+   <label>Комментарий <span>необязательно</span><textarea rows="3" maxlength="1000" placeholder="Что понравилось или что можно улучшить?"></textarea></label>
+   <div class="rating-error" role="alert"></div>${btn('rate-send','Отправить оценку','primary',id)}</div>`);
+ const form=Q('.sheetdim .rating-form'),field=Q('textarea',form);
+ field.value=draft.comment;
+ field.oninput=()=>{draft.comment=field.value};
+ draft.choose=n=>{
+    draft.score=n;
+    const group=Q('.rating-stars',form);
+    if(!group.childElementCount)group.innerHTML=ratingStars(n,'rate-choice',id);
+    else for(const el of all('button',group)){
+      el.classList.toggle('star-on',+el.dataset.key<=n);
+      el.setAttribute('aria-pressed',String(+el.dataset.key===n))
+    }
+    Q('.score-text',form).textContent=['','Очень плохо','Плохо','Нормально','Хорошо','Отлично'][n]
+ };
+ draft.choose(score);
+ draft.modal=k;
+ cleanup=()=>{delete draft.choose}
+}
+async function submitRating(s,id,button){
+ const m=s.messages.get(id),draft=m?.draftRating;
+ if(m?.rating){closeSheet();return}
+ if(!draft||draft.modal!==modal||draft.busy)return;
+ const k=modal,form=button.closest('.rating-form'),err=Q('.rating-error',form);
+ const disable=flag=>{for(const el of all('textarea,button',form))el.disabled=flag};
+ draft.busy=true;disable(true);err.textContent='';
+ try{
+   const data=await api('rate',{closed_mid:id,score:draft.score,comment:draft.comment.trim()},s);
+   if(s!==state)return;
+   applyRating(s,data.rating);
+   if(k===modal)closeSheet()
+ }catch(e){
+   if(s===state&&k===modal)err.textContent=e.message||'Не удалось отправить. Попробуйте ещё раз.'
+ }finally{
+   draft.busy=false;
+   if(k===modal)disable(false)
+ }
+}
+
 function message(m){
- if(m.kind==='resolved')return `<div class="case-result" data-id="${m.id}">${I('check')}<span>${esc(m.text)}</span><time>${time(m.ts)}</time></div>`;
+ if(m.kind==='resolved')return `<div class="case-result" data-id="${m.id}"><div class="resolution">${I('check')}<span>${esc(m.text)}</span><time>${time(m.ts)}</time></div><div class="rate-prompt">${ratePrompt(m)}</div></div>`;
  if(m.kind==='accepted')return `<div data-id="${m.id}" class="today accepted">${esc(m.text)}</div>`;
  if(m.question&&m.text?.startsWith('Вопрос о товаре «'+m.question.name+'»\n')){
   m={...m,text:m.text.slice(m.text.indexOf('\n')+1)}
@@ -13714,8 +13813,8 @@ function rememberPage(s){
  if(!s?.ready||staff||s.confirmed.size||s.pending.size||s.oid||document.hidden||
     s.uid!==String(userId)||s.auth!==sessionKey()||Date.now()-s.loadedAt>45000)return;
  clearWarm();
- const items=[...s.messages.values()].sort((a,b)=>a.id-b.id).slice(-40);
- const data={items,more:!!Q('.earlier')||s.messages.size>items.length,orders:s.orders,online:s.online,seen:s.seen};
+ const items=[...s.messages.values()].sort((a,b)=>a.id-b.id).slice(-40).map(({draftRating,...m})=>m);
+ const data={items,show_topics:s.showTopics,rating_cursor:s.ratingCursor,more:!!Q('.earlier')||s.messages.size>items.length,orders:s.orders,online:s.online,seen:s.seen};
  // Hand off only the last few private photos to the same short-lived session.
  const photos=new Map();
  for(const item of items.filter(m=>m.kind==='photo').slice(-4)){
@@ -13749,7 +13848,7 @@ async function sync(s){
  if(s!==state||!s||s.loading||s.sending)return;
  s.loading=true;
  try{
-  const d=s.ready?await api('thread?after='+s.last+'&poll=1&help_rev='+guideVersion,null,s):await firstPage(s);
+  const d=s.ready?await api('thread?after='+s.last+'&poll=1&help_rev='+guideVersion+'&rating_after='+(s.ratingCursor||0),null,s):await firstPage(s);
   if(s!==state||s.sending)return;
   const t=Q('.thread');
   useGuide(d.help);
@@ -13773,7 +13872,13 @@ async function sync(s){
   if(Q('#online').className!==(d.online?'online-text':'offline'))Q('#online').className=d.online?'online-text':'offline';
   Q('.head .avatar').classList.toggle('online',d.online);
   const initial=!s.ready;s.online=d.online;
-  batch(s,d);s.ready=true;
+  const previous=s.last;
+  s.ratingCursor=d.rating_cursor||0;
+  s.showTopics=!!d.show_topics;
+  batch(s,d);
+  for(const entry of d.rating_updates||[])applyRating(s,entry);
+  if(previous&&d.more&&s.last>previous)s.again=true;
+  syncTopicNote(s);s.ready=true;
   if(initial&&s.openProduct){productHelp(s,s.openProduct);s.openProduct=null}
   else if(initial&&s.oid)subtopics(s,0,s.orders.find(o=>o.id===s.oid));
   if(initial&&!d.items.length)motion(Q('.welcome',t),[{opacity:.6,transform:'translate3d(0,6px,0)'},{opacity:1,transform:'none'}],150);
@@ -13820,6 +13925,17 @@ function useGuide(data){
 function topicGrid(){
  return `<div class="topic-grid">${topics.map(([title,path],i)=>hiddenTopics.has(i)?'':btn('topic',`<span class="topic-icon"><svg viewBox="0 0 32 32" aria-hidden="true">${path}</svg></span><span>${esc(title)}</span>`,'topic-btn',i)).join('')}</div>`
 }
+function hideTopicNote(){
+ const note=Q('.topic-note');
+ if(!note)return;
+ const jump=Q('.down-btn',note);
+ if(jump)Q('.rail').append(jump);
+ note.remove()
+}
+function syncTopicNote(s){
+ if(s.showTopics&&!s.pending.size&&!s.confirmed.size&&s.last&&!s.oid&&!s.topic&&!s.customCase)showTopicNote();
+ else hideTopicNote()
+}
 function showTopicNote(refresh=false){
  const thread=Q('.phone .thread');
  if(!thread||staff)return;
@@ -13844,7 +13960,7 @@ function welcome(){
 function draftTopic(s,title,orderId,placeholder,skipFocus=false){
  if(s!==state||s.rec)return;
  closeSheet();
- s.topic=title;s.oid=orderId||'';
+ s.topic=title;s.oid=orderId||'';hideTopicNote();
  const input=Q('#msg');
  input.placeholder=placeholder||'Сообщение…';
  controls();if(!skipFocus)focusField(input)
@@ -14109,7 +14225,8 @@ function retryLocal(s,key,discard){
   if(item.url){URL.revokeObjectURL(item.url);s.urls.delete(key)}
   if(!s.pending.size&&!s.confirmed.size){
    Q('.pending-day')?.remove();
-   if(!s.last&&!Q('.welcome')){Q('.rail').append(Q('.down-btn'));Q('.topic-note')?.remove();Q('.thread').insertAdjacentHTML('afterbegin',welcome())}
+   syncTopicNote(s);
+   if(!s.last&&!Q('.welcome')){hideTopicNote();Q('.thread').insertAdjacentHTML('afterbegin',welcome())}
   }
   return
  }
@@ -14137,7 +14254,7 @@ function send(s){
    url=URL.createObjectURL(s.file);s.urls.set(key,url)
  }
  const t=Q('.thread'),f=Q('.flow'),old=beforeAppend(s);
- Q('.empty',t)?.remove();showTopicNote();
+ Q('.empty',t)?.remove();hideTopicNote();
  if(s.day!==day(ts)&&!Q('.pending-day',f)){
   f.insertAdjacentHTML('beforeend',dateChip(ts));
   f.lastElementChild.classList.add('pending-day')
@@ -14464,8 +14581,11 @@ async function click(el){
  case 'smile':return sheet('<h2>Эмодзи</h2>'+Array.from('💗💖💕🌸🎁🧸🥰😍✨😊❤️🙏👍').filter(t=>t!=='️').map(t=>btn('emoji',t,'em')).join(''));
  case 'emoji':return put(Q('#msg').value+el.textContent);
  case 'topics':if(s?.ready&&!s.rec)return mainTopics();return;
+ case 'rate':return rateDialog(s,+el.dataset.mid,+key);
+ case 'rate-choice':return s.messages.get(+el.dataset.mid)?.draftRating?.choose?.(+key);
+ case 'rate-send':return submitRating(s,+key,el);
  case 'new-question':
-   s.product=null;s.guide=null;s.topic='';s.caseTitle='';s.customCase=true;
+   s.product=null;s.guide=null;s.topic='';s.caseTitle='';s.customCase=true;hideTopicNote();
    Q('#msg').placeholder='Напишите вопрос…';controls();return focusField(Q('#msg'));
  case 'direct':if(Q('.sheetdim'))closeSheet();return focusField(Q('#msg'));
  case 'topic':return chooseTopic(s,+key);
@@ -14480,7 +14600,7 @@ async function click(el){
 
  case 'attach':case 'orders':
    if(!s.ready)return;
-   return sheet(`<h2>Прикрепить к сообщению</h2>${a==='attach'?btn('upload',I('clip')+' Фото или PDF до 8 МБ','choice'):''}<div class="client" style="border:0;padding:0"><h3>Заказы</h3>${s.orders.map(orderRow).join('')||'<small>Нет заказов</small>'}</div>`);
+   return sheet(`<h2>Прикрепить к сообщению</h2>${btn('topics',I('chat')+' Выбрать тему обращения','choice')}${a==='attach'?btn('upload',I('clip')+' Фото или PDF до 8 МБ','choice'):''}<div class="client" style="border:0;padding:0"><h3>Заказы</h3>${s.orders.map(orderRow).join('')||'<small>Нет заказов</small>'}</div>`);
  case 'order':{
    const o=s.orders.find(x=>x.id===key)||Array.from(s.messages.values()).find(m=>m.order?.id===key)?.order;
    if(!o)return;
@@ -14488,7 +14608,7 @@ async function click(el){
  }
  case 'linkorder':if(s.product){s.product=null;s.topic='';s.guide=null}s.oid=key;closeSheet();Q('.admin')?.classList.remove('showcard');controls();return focusField(Q('#msg'));
  case 'upload':closeSheet();Q('#upload').click();return;
- case 'detach':s.customCase=false;s.product=null;s.guide=null;s.topic='';if(!staff)Q('#msg').placeholder='Сообщение…';s.oid='';s.file=null;s.voice=false;s.fileKey='';return controls();
+ case 'detach':s.customCase=false;s.product=null;s.guide=null;s.topic='';if(!staff)Q('#msg').placeholder='Сообщение…';s.oid='';s.file=null;s.voice=false;s.fileKey='';syncTopicNote(s);return controls();
  case 'play':return play(s,el,key);
  case 'card-photo':return viewPhoto(s,key,el,true);
  case 'photo':return viewPhoto(s,key,el,false);
