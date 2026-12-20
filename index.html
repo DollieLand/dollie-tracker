@@ -1,4 +1,4 @@
-  <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
@@ -12649,6 +12649,7 @@ html.dl-chatting #dl-chat{position:absolute;inset:0;transform:translateZ(0)}
 html.dl-chatting body>:not(#dl-chat){visibility:hidden!important;pointer-events:none!important}
 html.dl-chatting .app,html.dl-chatting #theme-decorations,html.dl-chatting .bottom-nav,html.dl-chatting #order-page{opacity:0!important;pointer-events:none!important}
 html.dl-chatting .app *,html.dl-chatting #theme-decorations *{animation-play-state:paused!important}
+@media(prefers-reduced-motion:no-preference){#dl-chat:not([hidden]){animation:dl-chat-in .26s cubic-bezier(.2,.8,.2,1)}@keyframes dl-chat-in{from{opacity:0;transform:translate3d(0,12px,0)}}}
 
 </style><div id="dl-chat" hidden></div><template id="dl-chat-style"><style>
 *{box-sizing:border-box}:host{margin:0;font:15px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#f8e6ec;color:#361e2b;--rose:#d9417b;--ink:#361e2b;--muted:#907784;--line:#f2e3eb;--pink:#fff1f6}button,input,textarea,select{font:inherit;color:inherit}button{border:none;background:none;cursor:pointer;padding:0;display:inline-flex;align-items:center;justify-content:center;gap:7px}button:hover{filter:brightness(.965)}button:active{opacity:.7}b,strong{font-weight:650}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #ec6998}input,textarea{min-width:0;background:transparent;border:0;outline:0}input::placeholder,textarea::placeholder{color:#ac94a1}svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:middle}img{display:block;object-fit:contain}h1,h2,h3,p{margin:0}small,.sm{font-size:13px;color:var(--muted)}.c{color:var(--rose)}.grow{flex:1;min-width:0}.row{display:flex;align-items:center;gap:10px}.spread{display:flex;align-items:center;justify-content:space-between}.v{display:flex;flex-direction:column}.badge{display:flex;justify-content:center;align-items:center;font-size:11px;font-weight:700;background:#e64d82;color:white;border-radius:50%;height:20px;min-width:20px}.brand{font:italic bold 26px Georgia;color:#e6588b;letter-spacing:-.7px}.brand sup{font-size:14px;margin-left:3px}.panel{border:1px solid #fffcfe;border-radius:22px;background:#fffbfd;box-shadow:0 5px 16px #a7376510}.stars{color:#ffb4d2;position:absolute;right:35px;top:3px;font:90px Georgia}.stars:before,.stars:after{content:'✦';position:absolute;font-size:39px;left:-32px;top:52px}.stars:after{font-size:27px;top:10px;left:68px}.pill{padding:5px 13px;border-radius:30px;background:#fffbfc;color:var(--rose);font-size:13px;font-weight:650;box-shadow:0 3px 6px #cc467213}.pill svg,.link svg{width:15px;height:15px}
