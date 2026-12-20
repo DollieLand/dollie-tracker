@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+  <!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
@@ -20,7 +20,16 @@ try {
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
 <title>DollieLand — Мои заказы</title>
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preload" href="pwa.js?v=20261219-1" as="script">
+<script>
+(function(){
+  let standalone=!!navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  try { standalone ||= !!localStorage.getItem('dollieland_pwa_session') } catch {}
+  if (!standalone || /tgWebApp(Data|Version|Platform)/.test(location.hash+location.search)) {
+    document.write('<script src="https://telegram.org/js/telegram-web-app.js"><\/script>');
+  }
+})();
+</script>
 <link rel="manifest" href="manifest.webmanifest?v=20261219-1">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -114,6 +123,8 @@ try {
     gap: 24px;
     transition: opacity .2s ease-out, visibility .2s ease-out;
   }
+  #dl-loading-note{font-size:13px;text-align:center;padding:9px;color:var(--text-secondary)}
+  #dl-loading-note button{color:var(--pink-accent);font-weight:700}
   #preloader.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
   #preloader { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   #preloader:not(.hidden) { transition: none; }
@@ -2051,7 +2062,7 @@ try {
   </div>
   <div class="preloader-text">Открываем DollieLand…</div>
   <button type="button" id="boot-retry" hidden>Попробовать снова</button>
-  <small class="build-number">DollieLand · v9.4</small>
+  <small class="build-number">DollieLand · v9.5</small>
 </div>
 
 <div class="consent-gate" id="consent-gate" role="dialog" aria-modal="true" aria-label="Согласие с условиями использования">
@@ -2350,6 +2361,7 @@ try {
       </button>
     </div>
 
+    <div id="dl-loading-note" role="status" hidden>Обновляем данные…</div>
     <section id="banner-section" hidden>
       <div class="scroll-row banner-row" id="banner-row"></div>
       <div class="banner-dots" id="banner-dots" hidden></div>
@@ -3148,19 +3160,44 @@ function startBootstrapRequest() {
       parts = c.parts; servedCache = true;
     }
   } catch (_) {}
+  let fresh=null, freshNotices=null;
   function refreshAfterCache() {
-    if (!window.__dlBootReady) { setTimeout(refreshAfterCache, 300); return; }
-    Promise.allSettled([
-      window.loadRecommended?.(), loadOrders(false), loadFortuneStatus({ silent: true }), loadLoyalty(),
-      loadBanners(), window.loadNewArrivals?.(true), loadNotifications(false), loadThemeConfig()
-    ]).catch(() => {});
+    const refresh=async()=>{
+      if(!window.__dlBootReady||!fresh||!consentAccepted)return;
+      const snapshot=fresh;
+      const jobs=[
+        ['recommended',()=>window.loadRecommended?.()],['orders',()=>loadOrders(false)],
+        ['fortune',()=>loadFortuneStatus({silent:true})],['loyalty',loadLoyalty],
+        ['banners',loadBanners],['new_products',()=>window.loadNewArrivals?.(true)],
+        ['theme',loadThemeConfig]
+      ];
+      // Only reuse successful fresh responses. No second wave of identical requests.
+      const keys=jobs.filter(([k])=>snapshot[k]?.status===200&&snapshot[k]?.body?.ok);
+      if(apiFetch!==initialFetch)return;
+      parts=snapshot;
+      for(const [k] of keys)used.delete(k);
+      used.delete('theme_preference');
+      await Promise.allSettled(keys.map(([,run])=>Promise.resolve().then(run)));
+      if(parts===snapshot)parts=null;
+      fresh=null
+    };
+    if(window.__dlBootReady)refresh().catch(()=>{});
+    else window.addEventListener('dl-ready',()=>refresh().catch(()=>{}),{once:true});
   }
+
   window.__dlBoot = (async () => {
     try {
       const d = await orig('/api/me/bootstrap', {}, { timeoutMs: 6500, retries: 0 });
       if (d && d.ok) {
-        try { localStorage.setItem(cacheKey, JSON.stringify({ t: Date.now(), parts: d.parts })); } catch (_) {}
-        if (servedCache) { parts = null; setTimeout(refreshAfterCache, 0); }
+        const cacheHome=()=>{
+          try {
+            const {notifications, ...home}=d.parts;
+            if(home.orders?.body?.ok&&home.fortune?.body?.ok&&home.recommended?.body?.ok)
+              localStorage.setItem(cacheKey,JSON.stringify({t:Date.now(),parts:home}))
+          } catch {}
+        };
+        setTimeout(cacheHome,0);
+        if (servedCache) { freshNotices=d.parts.notifications;fresh=d.parts; refreshAfterCache(); }
         else parts = d.parts;
         const chat = d.parts?.support_badge?.body;
         if (chat?.ok && !window.__supportReady) {
@@ -3182,7 +3219,14 @@ function startBootstrapRequest() {
     const key = MAP[path];
     if (key && !used.has(key) && Date.now() - t0 < 20000) {
       used.add(key);
-      if (servedCache) { /* данные из сохранённого снимка, ждать сеть не нужно */ }
+      if (servedCache) {
+        if(key==='notifications'){
+          await window.__dlBoot;
+          const part=freshNotices;freshNotices=null;
+          if(part?.body?.ok)return part.body;
+          if(!part)return orig(path,params,opts)
+        }
+      }
       else if (key === 'orders') {
         await Promise.race([window.__dlBoot, new Promise(resolve => setTimeout(resolve, 1200))]);
       } else await window.__dlBoot;
@@ -3262,6 +3306,8 @@ const FALLBACK_PRIVACY_URL = 'https://docs.google.com/document/d/1uk9z4xzC4BPT6Z
 
 let consentDocUrls = { offer: FALLBACK_OFFER_URL, terms: FALLBACK_TERMS_URL, privacy: FALLBACK_PRIVACY_URL };
 let consentAccepted = false;
+// Start only the access check here. Private sections still wait for confirmation.
+const accessCheck=userId?apiFetch('/api/me/consent',{}, {timeoutMs:3500,retries:0}).catch(()=>null):null;
 
 function setConsentLinks(offerUrl, termsUrl, privacyUrl) {
   consentDocUrls = {
@@ -3277,19 +3323,19 @@ function setConsentLinks(offerUrl, termsUrl, privacyUrl) {
   if (privacyEl) privacyEl.href = consentDocUrls.privacy;
 }
 
-async function checkConsent(timeoutMs = 6500) {
+async function checkConsent(timeoutMs = 6500, pending=null) {
   if (!userId) return true;
   try {
-    const data = await apiFetch('/api/me/consent', {}, {timeoutMs, retries: 0});
+    const data = await (pending||apiFetch('/api/me/consent', {}, {timeoutMs, retries: 0}));
     if (data?.ok) {
       setConsentLinks(data.offer_url, data.terms_url, data.privacy_url);
       consentAccepted = data.accepted === true;
       return consentAccepted;
     }
   } catch (_) {
-    // Если проверка недоступна, не блокируем вход.
+    // Повторное принятие доступно даже при сбое проверки.
   }
-  consentAccepted = true;
+  consentAccepted = false;
   return null;
 }
 
@@ -3813,7 +3859,8 @@ async function requestOrders(isManualRefresh) {
     }
     ordersLoaded = true;
     lastOrdersSync = Date.now();
-    setTimeout(() => checkReviewPrompt(), isManualRefresh ? 0 : 250);
+    clearTimeout(reviewPromptTimer);
+    reviewPromptTimer=setTimeout(checkReviewPrompt,isManualRefresh?0:450);
   } catch (e) {
     console.error('DollieLand: не удалось загрузить заказы —', e);
     if (e?.status === 401 || e?.status === 403) {
@@ -4518,7 +4565,7 @@ function notificationsEmptyHTML() {
 }
 function notificationRowHTML(n) {
   return `
-    <div class="notification-premium-card ${n.read ? '' : 'unread'}">
+    <div class="notification-premium-card ${n.read ? '' : 'unread'}" ${n.type==='support'?'role="button" tabindex="0" data-support-notice="1" style="cursor:pointer"':''}>
       ${n.read ? '' : '<span class="notification-premium-unread"></span>'}
       <div class="notification-premium-icon">
         <svg class="icon"><use href="#icon-${escapeAttr(notifIcon(n.type))}"/></svg>
@@ -4530,6 +4577,14 @@ function notificationRowHTML(n) {
       </div>
     </div>`;
 }
+const notificationsBox=document.getElementById('notifications-content');
+function goToSupportNotice(event){
+ if(!event.target.closest('[data-support-notice]'))return;
+ if(event.type==='keydown'&&!['Enter',' '].includes(event.key))return;
+ event.preventDefault();closeSheet();window.DLSupport?.open()
+}
+notificationsBox?.addEventListener('click',goToSupportNotice);
+notificationsBox?.addEventListener('keydown',goToSupportNotice);
 async function openNotificationsSheet() {
   openSheet('notifications');
   await loadNotifications(true);
@@ -4544,13 +4599,16 @@ async function loadNotifications(markRead) {
     const data = await apiFetch('/api/me/notifications', { limit: 30 }, { timeoutMs: 10000, retries: 1 });
     if (revision !== notificationsRevision || !data?.ok || !Array.isArray(data.notifications)) return;
     const items = data.notifications.filter(Boolean);
+    window.dlOtherUnread=items.some(v=>!v.read&&v.type!=='support');
     if (dot) dot.hidden = !(data.unread_count > 0);
     if (content) {
       content.innerHTML = items.length ? items.map(notificationRowHTML).join('') : notificationsEmptyHTML();
       stripAfterInsert(content);
     }
     if ((markRead || currentOpenSheetId === 'notifications') && data.unread_count > 0) {
-      const result = await apiPost('/api/me/notifications/read', {});
+      const support_upto=Math.max(0,...items.filter(n=>n.type==='support').map(n=>Number(n.extra?.mid)||0));
+      const result = await apiPost('/api/me/notifications/read', {support_upto});
+      if(revision===notificationsRevision&&result?.ok){window.dlOtherUnread=false;window.seenHelpAlert=support_upto}
       if (revision === notificationsRevision && result?.ok && dot) dot.hidden = true;
     }
   } catch (e) {}
@@ -5813,9 +5871,9 @@ function startReviewFromPrompt() {
   apiPost(`/api/me/review_prompt/${encodeURIComponent(order.id)}`, {action:'started'}).catch(()=>{});
   openReviewSheet(String(order.id), { skipFetch: true, orderHint: order });
 }
-let reviewPromptInflight = false;
+let reviewPromptInflight = false,reviewPromptTimer=0;
 async function checkReviewPrompt() {
-  if (!userId) return;
+  if (!userId || window.DLSupport?.active()) return;
   if (isTypingField(document.activeElement)) return;
   if (document.getElementById('tab-search')?.classList.contains('active')) return;
   if (reviewPromptInflight || lightboxOpen || document.querySelector('#order-page.open')) return;
@@ -5827,7 +5885,7 @@ async function checkReviewPrompt() {
     if (data?.ok && data.show && data.order) {
       await bootTask;
       setTimeout(() => {
-        if (isFortuneScreenOpen() || lightboxOpen || document.querySelector('#order-page.open, .bottom-sheet.open')) return;
+        if (window.DLSupport?.active() || isFortuneScreenOpen() || lightboxOpen || document.querySelector('#order-page.open, .bottom-sheet.open')) return;
         openReviewPrompt({...data.order, reward: Number(data.reward || 10)});
       }, 400);
     }
@@ -7824,7 +7882,8 @@ function renderHomeOrderCount() {
 async function loadAppData() {
   const images = new Map();
   function prepareImages(root) {
-    for (const img of root.querySelectorAll('img[src]')) {
+    if(!root)return;
+    for (const img of [...root.querySelectorAll('img[src]')].slice(0,12)) {
       if (!img.getAttribute('src') || images.get(img)?.url === img.src) continue;
       images.set(img, { url: img.src, ready: prepareAppImage(img) });
     }
@@ -7833,23 +7892,21 @@ async function loadAppData() {
   async function section(request, id) {
     const result = await request;
     const root = document.getElementById(id);
-    if (root) prepareImages(root);
+    if (root&&id==='tab-home') prepareImages(root);
     return result;
   }
   if (!userId) return;
   [
-    loadLoyalty(),
+    loadThemeConfig(),loadLoyalty(),
     section(loadBanners(), 'tab-home'),
     window.loadNewArrivals?.(true),
     loadNotifications(false),
-    section(window.loadCatalog(false), 'tab-catalog'),
-    section(window.loadReviews(false, { silentIfSame: true }), 'tab-reviews'),
+
     refreshSearchBadge()
   ].forEach(p => Promise.resolve(p).catch(() => {}));
   const [recResult] = await Promise.allSettled([
     section(window.loadRecommended(), 'tab-home'),
-    loadThemeConfig(),
-    section(loadOrders(false), 'tab-orders'),
+    loadOrders(false),
     loadFortuneStatus({ silent: true })
   ]);
   const count = recResult.value;
@@ -7858,15 +7915,10 @@ async function loadAppData() {
   }
   renderFortuneEntry();
   const summary = renderHomeOrderCount();
-  await Promise.race([window.fortuneArtReady, new Promise(r => setTimeout(r, 1200))]);
-  renderFortune();
-  prepareImages(document);
-  const ready = [];
-  for (const [img, item] of images) if (img.isConnected) ready.push(item.ready);
+  Promise.resolve(window.fortuneArtReady).then(()=>{if(!fortuneSpinInFlight)renderFortune()}).catch(()=>{});
+  prepareImages(document.getElementById('tab-home'));
   images.clear();
-  await Promise.race([Promise.allSettled([...ready, document.fonts?.ready]), new Promise(r => setTimeout(r, 1500))]);
-  await Promise.race([Promise.resolve(window.waitForAppViewport?.()), new Promise(r => setTimeout(r, 800))]);
-  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  await new Promise(resolve => requestAnimationFrame(resolve));
   const attempts = document.getElementById('fortune-entry-sub').textContent.trim();
   const cards = document.querySelectorAll('#rec-grid .rec-card');
   if (!attempts || attempts === '…' || !/^\d/.test(summary.textContent) ||
@@ -7887,10 +7939,24 @@ function continueBootstrapAfterConsent() {
     retry.hidden = false;
   }, 15000);
   startBootstrapRequest();
-  const preloaderCap = setTimeout(hidePreloader, 2500);
+  const directChat=new URLSearchParams(location.search).get('support')==='1';
+  const notice=document.getElementById('dl-loading-note');
+  const preloaderCap=setTimeout(()=>{
+    if(!consentAccepted)return;
+    hidePreloader();
+    notice.hidden=false;
+    if(!ordersLoaded)document.getElementById('orders-summary-text').textContent='Открыть заказы';
+    if(!fortuneStatus)document.getElementById('fortune-entry-sub').textContent='Открыть колесо'
+  },directChat?50:850);
   setTimeout(recordMiniAppOpen, 6000);
+  if(directChat){window.__supportReady=true;window.DLSupport?.start()}
+  else window.DLSupport?.preload();
   bootTask = loadAppData().then(() => {
+    notice.hidden=true;
     window.__dlBootReady = true;
+    const warmCatalog=()=>{if(!document.hidden&&!catalogLoadedOnce)window.loadCatalog(false).catch(()=>{})};
+    if(window.requestIdleCallback)requestIdleCallback(warmCatalog,{timeout:850});else setTimeout(warmCatalog,60);
+    window.dispatchEvent(new Event('dl-ready'));
     retry.hidden = true;
     retry.onclick = null;
     hidePreloader();
@@ -7900,6 +7966,9 @@ function continueBootstrapAfterConsent() {
     if (userId) setTimeout(() => maybeOfferFortune(), 1400);
   }, error => {
     console.error('DollieLand: ошибка загрузки данных', error);
+    hidePreloader();
+    notice.hidden=false;
+    notice.innerHTML='Не все данные загрузились. <button type="button" onclick="location.reload()">Повторить</button>';
     text.textContent = 'Не удалось загрузить главную';
     retry.hidden = false;
   }).finally(() => { clearTimeout(slow); clearTimeout(preloaderCap); });
@@ -7920,11 +7989,9 @@ async function bootstrap() {
         localStorage.removeItem('dl_consent_ok_' + userId);
       } catch (_) {}
     }
-    startBootstrapRequest();
-    consentAccepted = true;
-    checkConsent(3500).then(accepted => {
-      if (accepted === false) { showConsentGate(); hidePreloader(); }
-    });
+    if(userId&&await checkConsent(3500,accessCheck)!==true){
+      showConsentGate();hidePreloader();return
+    }
     await continueBootstrapAfterConsent();
   } catch (err) {
     console.error('DollieLand: ошибка запуска приложения —', err);
@@ -8235,7 +8302,7 @@ window.addEventListener('unhandledrejection', (e) => {
     window.fortuneArtReady = Promise.allSettled(SUFFIXES.map(s => {
       const img = new Image();
       const url = imgUrl(s);
-      img.src = url;
+      img.fetchPriority='low';img.src = url;
       return prepareAppImage(img).then(() => { if (!img.naturalWidth) missingArt.add(url); });
     }));
   }
@@ -10154,6 +10221,7 @@ window.addEventListener('unhandledrejection', (e) => {
         <div class="catalog-oos-note"><svg class="icon"><use href="#icon-bell"/></svg><span id="catalog-oos-note-text" data-pid="${pid}">${oosNoteText(p)}</span></div>
         ${waitBtnHTML(p, 'btn-block')}`
       : `<button type="button" class="btn btn-primary btn-block" style="margin-top:14px" onclick="openCatalogRequest('${pid}')">Оставить заявку</button>`}
+      <button type="button" class="btn btn-block" style="margin-top:10px;color:#ac285b;background:#ffedf4" data-product="${escapeAttr(String(p.id))}" onclick="DLSupport.product(this.dataset.product)"><svg class="icon"><use href="#icon-help-circle"/></svg>Задать вопрос о товаре</button>
       ${collectionBlockHTML(p)}
     `;
   };
@@ -10617,7 +10685,13 @@ window.addEventListener('unhandledrejection', (e) => {
     catch (_) { try { localStorage.removeItem(CATALOG_STORE_KEY); } catch (__) {} }   // не влезло — просто без кэша
   }
 
-  window.loadCatalog = async function (isManual) {
+  let listTask;
+  window.loadCatalog = function(isManual){
+    if(listTask)return listTask;
+    listTask=loadCatalogPage(isManual).finally(()=>{listTask=null});
+    return listTask
+  };
+  async function loadCatalogPage(isManual) {
     if (catalogLoadInflight) return;
     const list = document.getElementById('catalog-list');
     const btn = document.getElementById('catalog-refresh-btn');
@@ -12915,6 +12989,49 @@ button:disabled{opacity:.55;cursor:default}.primary{flex-shrink:0}.voicebox{back
 .phone .composer .mic>svg{z-index:1}
 :host,.phone.chat-bg{background-color:#fbeef4;background-image:radial-gradient(#fff9fc 1px, transparent 1.5px);background-size:20px 20px}
 
+.qcard{display:flex;align-items:center;text-align:left;width:100%;min-width:0;gap:10px;padding:8px 10px;background:#fffcfddd;border:1px solid #f5dce7;border-radius:15px;margin-bottom:7px;white-space:normal;color:#482938}
+.qcard .qinfo{min-width:0;flex:1;display:grid;gap:3px}
+.qcard .qinfo b{font-size:14px;line-height:1.24;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.qcard .qinfo small{font-size:11px;color:#a23862;letter-spacing:.1px}
+.qcard>svg{width:16px;flex:none;color:#b86588}
+.qpic{display:grid;place-items:center;overflow:hidden;flex:none;width:54px;height:60px;border-radius:10px;background:#fff2f7;color:#b36081}
+.qpic img{display:block;width:100%;height:100%;object-fit:cover}
+.qfull{display:block;margin:20px auto 0;max-width:100%;max-height:68vh;object-fit:contain;border-radius:16px}
+.bubble:has(.qcard){width:min(310px,84%);min-width:0}
+.sheet .qcard{margin:0 0 12px}
+
+.phone .qtop{display:flex;align-items:center;margin:0 27px 15px -5px;gap:6px;min-height:37px}
+.phone .qtop h2{font-size:20px;line-height:1.2;margin:0;padding:0;letter-spacing:-.4px}
+.phone .qback{width:34px;height:36px;border-radius:20px;color:#c63d71;flex:none}
+.phone .qrow{width:100%;display:flex;justify-content:space-between;text-align:left;gap:8px;padding:14px 12px 14px 15px;min-height:51px;line-height:1.3;font-size:15px;letter-spacing:-.16px;font-weight:550;border-bottom:1px solid #f6e5ec}
+.phone .qlist{border-radius:19px;border:1px solid #f6e5ec;overflow:hidden;background:#fffbfd;margin-bottom:12px}
+.phone .qrow:last-child{border:0}
+.phone .qrow svg{width:17px;height:17px;color:#c65c85;flex:none}
+.phone .qrow:active,.phone .qback:active{background:#ffedf3}
+.phone .qanswer{background:#fff3f8;border-radius:20px;margin:6px 0 16px;padding:17px;color:#442633}
+.phone .qanswer b{display:block;color:#a52a5b;font-size:16px}
+.phone .qanswer p{font-size:15px;line-height:1.48;padding:0;margin:6px 0 0;white-space:pre-line}
+.phone .sheet .secondary,.phone .qprimary{display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;min-height:46px;width:100%;margin-top:8px;border-radius:16px}
+.phone .sheet .secondary{background:#fdf0f6;color:#ae315f;font-weight:600}
+.phone .qprimary svg,.phone .sheet .secondary svg{width:19px;height:19px}
+.phone .sheet .topic-grid{margin-bottom:13px}
+.phone .head .quick-menu{flex:none;padding:0 10px;width:auto;height:34px;border-radius:17px;font-size:13px;font-weight:600;gap:4px;background:#ffe9f2;color:#b32860}
+.phone .head .quick-menu svg{width:16px}
+.phone .attachbar .qsmall{object-fit:cover;height:42px;width:38px;border-radius:9px;flex-shrink:0}
+.phone .attachbar .grow{white-space:pre-line;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;line-height:1.3}
+.phone .attachbar .qsmall[hidden]{display:none}
+.phone .qcard img{opacity:1}
+.phone .sheet .results{padding-bottom:0}
+.phone .sheet .qcard .thumb{width:48px;height:52px}
+.phone .sheet .qcard .thumb img{width:100%;height:100%;object-fit:cover}
+@media(max-width:365px){.phone .head .quick-menu{padding:0 8px}.phone .head .quick-menu svg{display:none}.phone .head b{font-size:13px}}
+@media(prefers-reduced-motion:no-preference){.phone .swap .qanswer,.phone .swap .qlist{animation:q-in .18s ease-out}@keyframes q-in{from{opacity:.25;transform:translateY(5px)}}}
+
+.phone .topic-btn>span:last-child{overflow-wrap:anywhere;line-height:1.28}
+.phone .topic-btn{min-width:0}
+.phone .qtop h2,.qanswer b,.qanswer p,.qlist .qrow span,.accepted{overflow-wrap:anywhere}
+.phone .accepted{text-align:center;line-height:1.45;color:#8f2f56;padding:9px 14px}
+.phone .welcome:has(.topic-btn:nth-child(7)){margin-top:0}
 </style></template><script>
 (()=>{
 'use strict';
@@ -13330,9 +13447,9 @@ function select(uid,oid){
    freezePage();host.hidden=false;layout();updateChatSize();syncBackButton()
  }
  const area=Q(staff?'.center':'.phone');
- area.innerHTML=`<div class="head">${btn('back',I('left'),staff?'mobile':'','','Назад')}<span class="avatar">${staff?'':logo}</span><div class="grow"><b>${staff?'Загрузка…':'Поддержка DollieLand'}</b><div class="offline" id="online">Ответим в этом чате</div></div>${staff?btn('info',I('user'),'mobile','','Клиент')+btn('archive','В архив','archive'):btn('topics',I('more'),'','','Быстрые обращения')}</div>
+ area.innerHTML=`<div class="head">${btn('back',I('left'),staff?'mobile':'','','Назад')}<span class="avatar">${staff?'':logo}</span><div class="grow"><b>${staff?'Загрузка…':'Поддержка DollieLand'}</b><div class="offline" id="online">Ответим в этом чате</div></div>${staff?btn('info',I('user'),'mobile','','Клиент')+btn('archive','В архив','archive'):btn('topics',I('chat')+' Темы','quick-menu','','Быстрые обращения')}</div>
  <div class="rail"><div class="thread chat-bg" role="log" aria-busy="true"><div class="loading" role="status" aria-label="Загружаем переписку"><i></i><i></i><i></i></div></div>${composer()}</div>`;
- Q('.mic').disabled=true;
+ Q('.quick-menu').disabled=true;Q('.mic').disabled=true;
  Q('[data-a="attach"]').disabled=true;
  motion(area,[{opacity:.42,transform:'translate3d(36px,0,0)'},{opacity:1,transform:'translate3d(0,0,0)'}],255);
  safe(()=>sync(s))
@@ -13341,12 +13458,36 @@ function summary(o){
  return `<div class="row">${pic(o.photo,'pic')}<div><b>${esc(o.name)}</b>${price(o)}<small>${deadline(o.expires)}</small></div></div>`
 }
 function price(o){return `<div class="price">${money(o.price)} <del>${money(o.original)}</del></div>`}
+function productTile(item,key=''){
+ const source=item.thumb?'data:image/jpeg;base64,'+item.thumb:item.preview||'';
+ const img=source?`<img src="${esc(source)}" alt="">`:I('box');
+ const row=`<span class="qpic">${img}</span><span class="qinfo"><small>Товар из каталога</small><b>${esc(item.name)}</b></span>`;
+ return key&&source?btn('card-photo',row+I('right'),'qcard',key,'Открыть фото · '+item.name):'<div class="qcard">'+row+'</div>'
+}
+async function viewCard(s,key){
+ const id='catalog-'+key;
+ const k=sheet('<p>Открываем фото…</p>');
+ try{
+  if(!s.urls.has(id)){
+   const image=await api('card/'+encodeURIComponent(key),null,s,true);
+   if(state!==s||modal!==k)return;
+   if(!s.urls.has(id))s.urls.set(id,URL.createObjectURL(image))
+  }
+  if(k===modal)sheet(`<img class="qfull" alt="Фото товара" src="${s.urls.get(id)}">`)
+ }catch{if(state===s&&modal===k)sheet('<h2>Фото недоступно</h2>'+btn('card-photo','Повторить','secondary',key))}
+}
+
 function message(m){
+ if(m.kind==='accepted')return `<div data-id="${m.id}" class="today accepted">${esc(m.text)}</div>`;
+ if(m.question&&m.text?.startsWith('Вопрос о товаре «'+m.question.name+'»\n')){
+  m={...m,text:m.text.slice(m.text.indexOf('\n')+1)}
+ }
  const mine=m.staff===staff;
  const meta=`<span class="meta">${time(m.ts)}${mine?I('check'):''}</span>`;
  if(m.offer)return `<div class="offer" data-id="${m.id}" data-a="deal" data-key="${m.id}"><div class="offerline">${tag}${meta}</div>${summary(m.offer)}<button class="primary">${m.offer.expires<=Date.now()/1000?'Срок истёк':staff?'Открыть карточку':'Смотреть предложение'} ${I('arrow')}</button></div>`;
  const o=m.order;
  let body=o?btn('order',`${pic(o.photo)}<div class="grow"><b>Заказ № ${esc(o.id)}</b><small>${esc(o.title)}</small></div>`,'reply',o.id):m.kind==='order'?'<small>Заказ недоступен</small>':'';
+ if(m.question)body+=productTile(m.question,m.id);
  if(m.kind==='photo')body+=btn('photo',`<img class="clipimg" data-photo="${m.id}" alt="Фотография" style="width:210px;height:176px">`,'',m.id);
  if(m.kind==='file')body+=btn('pdf',I('clip')+esc(m.filename),'link',m.id);
  if(m.kind==='voice')body+=`<div class="audio">${btn('play',I('play'),'play',m.id,'Голосовое сообщение')}<div class="grow"><div class="wave">${[4,8,12,17,8,11,21,24,17,8,4,9,16,12,20,13,9,6,12,19,23,11,13,8,4,13,20,16,9,6,10,14,9,4,8,5].map(x=>`<i style="height:${x}px"></i>`).join('')}</div><div class="voice-info">${m.seconds?Math.floor(m.seconds/60)+':'+String(m.seconds%60).padStart(2,'0'):'Голосовое'}</div></div></div>`;
@@ -13405,7 +13546,7 @@ function rememberPage(s){
  clearWarm();
  const items=[...s.messages.values()].sort((a,b)=>a.id-b.id).slice(-40);
  const data={items,more:!!Q('.earlier')||s.messages.size>items.length,orders:s.orders,online:s.online,seen:s.seen};
- const job=preview={abort:new AbortController(),uid:s.uid,auth:s.auth,at:Date.now(),task:Promise.resolve(data)};
+ const job=preview={abort:new AbortController(),uid:s.uid,auth:s.auth,at:Date.now(),reopen:true,task:Promise.resolve(data)};
  preloadTimer=setTimeout(()=>{if(preview===job)clearWarm()},15000)
 }
 async function firstPage(s){
@@ -13417,7 +13558,7 @@ async function firstPage(s){
   s.abort.signal.removeEventListener('abort',cancel);
   if(s!==state)throw new DOMException('Закрыто','AbortError');
   if(validPage(data)&&s.auth===sessionKey()){
-   s.again=true;
+   s.again=job.reopen||Date.now()-job.at>1200;
    return data
   }
  }
@@ -13431,9 +13572,10 @@ async function sync(s){
  if(s!==state||!s||s.loading||s.sending)return;
  s.loading=true;
  try{
-  const d=s.ready?await api('thread?after='+s.last+'&poll=1',null,s):await firstPage(s);
+  const d=s.ready?await api('thread?after='+s.last+'&poll=1&help_rev='+guideVersion,null,s):await firstPage(s);
   if(s!==state||s.sending)return;
   const t=Q('.thread');
+  useGuide(d.help);
   if(!s.ready){
    s.orders=d.orders;s.user=d.user;
    if(staff){
@@ -13443,7 +13585,7 @@ async function sync(s){
    s.loadedAt=Date.now();
    t.innerHTML=(d.items.length?'':welcome())+'<div class="stack"><div class="flow"></div></div>';
    t.setAttribute('aria-busy','false');
-   Q('.mic').disabled=false;
+   Q('.quick-menu').disabled=false;Q('.mic').disabled=false;
    Q('[data-a="attach"]').disabled=false;
    trackBottom(s);
    if(s.oid&&!s.orders.some(o=>o.id===s.oid))s.oid='';
@@ -13455,6 +13597,8 @@ async function sync(s){
   Q('.head .avatar').classList.toggle('online',d.online);
   const initial=!s.ready;s.online=d.online;
   batch(s,d);s.ready=true;
+  if(initial&&s.openProduct){productHelp(s,s.openProduct);s.openProduct=null}
+  else if(initial&&s.oid)subtopics(s,0,s.orders.find(o=>o.id===s.oid));
   if(initial)motion(Q('.welcome',t)||Q('.stack',t),[{opacity:0,transform:'translate3d(0,13px,0)'},{opacity:1,transform:'none'}],230);
   if(!s.again&&s.bottom&&s.last&&!Q('.sheetdim')&&!document.hidden&&(!staff||!matchMedia('(max-width:999px)').matches||Q('.selected:not(.showcard)'))&&(s.read<s.last||Date.now()-s.heartbeat>30000)){
    const mid=s.last;
@@ -13462,7 +13606,7 @@ async function sync(s){
    if(s!==state)return;
    if(s.read!==mid){
      listTime=0;
-     if(!staff)showBadge(0);
+     if(!staff){showBadge(0);if(!window.dlOtherUnread)document.getElementById('notif-dot').hidden=true}
      else{const current=list.find(u=>u.uid===s.uid);if(current&&current.id<=mid){current.unread=0;lastList='';drawList()}}
    }
    s.read=mid;s.heartbeat=Date.now()
@@ -13482,39 +13626,155 @@ const topics=[
  ['Поиск куклы',`<circle cx="13.5" cy="13.5" r="10.1" fill="#fff3f7"/><path d="M21 21l7 7" stroke-width="3"/><path stroke-width="1.4" fill="#ffc1d8" d="M13.5 7.7q.5 5.3 5.8 5.8-5.3.5-5.8 5.8-.5-5.3-5.8-5.8 5.3-.5 5.8-5.8Z"/>`],
  ['Другой вопрос',`<path fill="#ffebf3" d="M28.5 15.5C28.5 22 23 27 16 27q-3 0-5.8-1.2L4 28l1.8-6A11 11 0 0 1 3.5 15.5C3.5 9 9 4 16 4s12.5 5 12.5 11.5Z"/><path stroke-width="3" d="M10 16h.1m5.9 0h.1m5.9 0h.1"/>`]
 ];
+const originalIcons=topics.map(t=>t[1]);
+let guideVersion=0,hiddenTopics=new Set();
+function useGuide(data){
+ if(!data||data.revision<=guideVersion||!Array.isArray(data.topics)||data.topics.length<6)return;
+ if(Q('.sheetdim')||state?.guide&&state?.topic)return;
+ const tree=data.topics;
+ guideVersion=data.revision;
+ hiddenTopics=new Set(tree.flatMap((t,i)=>t.active?[]:[i]));
+ topics.splice(0,topics.length,...tree.map(t=>[t.title,originalIcons[t.icon]||originalIcons[5]]));
+ helpTree=tree.map(t=>t.questions);
+ const old=Q('.welcome .topic-grid');
+ if(old)old.outerHTML=topicGrid()
+}
 function topicGrid(){
- return `<div class="topic-grid">${topics.map(([title,path],i)=>btn('topic',`<span class="topic-icon"><svg viewBox="0 0 32 32" aria-hidden="true">${path}</svg></span><span>${title}</span>`,'topic-btn',i)).join('')}</div>`
+ return `<div class="topic-grid">${topics.map(([title,path],i)=>hiddenTopics.has(i)?'':btn('topic',`<span class="topic-icon"><svg viewBox="0 0 32 32" aria-hidden="true">${path}</svg></span><span>${title}</span>`,'topic-btn',i)).join('')}</div>`
 }
 function welcome(){
  return `<div class="empty welcome"><div class="welcome-logo">${logo}<svg viewBox="0 0 128 72" aria-hidden="true"><path d="M16 17q1 7 8 8-7 1-8 8-1-7-8-8 7-1 8-8M109 37q1 9 10 10-9 1-10 10-1-9-10-10 9-1 10-10M118 24q.5 4 5 5-4.5.5-5 5-.5-4.5-5-5 4.5-1 5-5M21 45q.5 4 4 4-3.5.5-4 4-.5-3.5-4-4 3.5 0 4-4"/></svg></div>
  <h2>Чем помочь?</h2><p>Выберите тему или напишите свой вопрос</p>${topicGrid()}</div>`
 }
-function draftTopic(s,title,orderId,placeholder){
+function draftTopic(s,title,orderId,placeholder,skipFocus=false){
  if(s!==state||s.rec)return;
  closeSheet();
  s.topic=title;s.oid=orderId||'';
  const input=Q('#msg');
  input.placeholder=placeholder||'Сообщение…';
- controls();focusField(input)
+ controls();if(!skipFocus)focusField(input)
+}
+// Варианты, справочные ответы и текст для оператора. При выборе темы сообщение не отправляется.
+let helpTree=[
+ [
+  ['Где мой заказ?','status','Уточните, пожалуйста, где сейчас мой заказ.'],
+  ['Когда ждать доставку?','eta','Подскажите, пожалуйста, ожидаемую дату доставки.'],
+  ['Статус давно не меняется','На международном этапе обновления могут приходить с задержкой. Мы можем проверить ваш заказ вручную.','Статус давно не меняется. Проверьте, пожалуйста, мой заказ.'],
+  ['Изменить или отменить заказ','Возможность изменения зависит от этапа заказа. Расскажите, что хотите изменить.','Хочу изменить или отменить заказ.'],
+  ['Проблема с посылкой','Сохраните упаковку. Если можете, приложите фото повреждения или того, что пришло.','Нужна помощь с полученной посылкой.']
+ ],
+ [
+  ['Есть ли в наличии?','stock','Проверьте, пожалуйста, наличие у продавца.'],
+  ['Состояние и комплектация','Проверим, что входит в комплект, есть ли коробка и указаны ли дефекты.','Подскажите состояние куклы и что входит в комплект.'],
+  ['Получить больше фото','Если важна конкретная деталь, укажите её в сообщении.','Можно увидеть дополнительные фото товара?'],
+  ['Уточнить размер или вариант','size','Помогите подобрать размер или вариант.'],
+  ['Сколько стоит с доставкой?','Для расчёта понадобятся город и вариант товара. Вес и доставка по России рассчитываются отдельно.','Помогите рассчитать полную стоимость с доставкой.']
+ ],
+ [
+  ['Как оплатить заказ?','Прикрепите заказ или укажите его номер. Поддержка проверит сумму и подскажет следующий шаг. Не присылайте данные карты и коды из сообщений.','Подскажите, как оплатить заказ.'],
+  ['За что я плачу отдельно?','Цена товара, международная доставка и доставка по России рассчитываются отдельно.','Уточните, что входит в стоимость моего заказа.'],
+  ['Когда оплачивать вес?','После поступления посылки на склад в США её взвесят и сообщат вам сумму. Вес оплачивается до отправки в Россию.','Хочу уточнить сумму за вес.'],
+  ['Оплата не отобразилась','Укажите дату и сумму. Можно прикрепить чек, скрыв личные данные и реквизиты карты.','Прошу проверить мой платёж.'],
+  ['Вопрос о возврате','Укажите номер заказа и кратко опишите ситуацию. Поддержка проверит доступные варианты.','Хочу уточнить условия возврата по моему заказу.']
+ ],
+ [
+  ['Сроки доставки','По данным справки DollieLand, доставка из США обычно занимает 4–5 недель, из Китая — 3–4 недели. Это ориентиры. Прогноз по вашему заказу можно посмотреть в «Моих заказах».','Подскажите срок доставки моего заказа.'],
+  ['Как рассчитывается вес?','Учитываются физический и объёмный вес посылки. Точная стоимость международной доставки станет известна после взвешивания на складе в США.','Уточните, пожалуйста, стоимость международной доставки.'],
+  ['Доставка по России','Из Москвы отправляем через Яндекс, Авито, 5Post и СДЭК. Стоимость зависит от города и размера посылки.','Помогите выбрать способ доставки по России.'],
+  ['Объединить посылки','Укажите номера заказов, которые хотите получить вместе. Поддержка проверит, можно ли их объединить.','Можно получить несколько заказов одной посылкой?'],
+  ['Изменить пункт выдачи','Укажите номер заказа и новый пункт выдачи. Возможность изменения зависит от этапа доставки.','Хочу изменить пункт выдачи.']
+ ],
+ [
+  ['Найти по фотографии','Прикрепите фото куклы. Если знаете серию, добавьте её название и примерный бюджет.','Помогите найти куклу по фото.'],
+  ['Найти по названию или ссылке','Напишите название или вставьте ссылку. Укажите желаемое состояние и бюджет.','Помогите найти куклу.'],
+  ['Уточнить статус поиска','Напишите название куклы или номер заявки на поиск.','Подскажите, как продвигается поиск куклы.']
+ ],
+ [
+  ['Не работает приложение','Укажите модель телефона и на каком шаге возникла ошибка. Можно добавить скриншот.','Нужна помощь с приложением.'],
+  ['Баллы и бонусы','Напишите, за какое действие ожидали баллы и когда оно было выполнено.','Помогите проверить начисление баллов.'],
+  ['Есть предложение','Расскажите, что хотелось бы изменить в DollieLand.','У меня есть предложение.']
+ ]
+];
+function topLine(title,action='topics'){
+ return `<div class="qtop">${btn(action,I('left'),'qback','','Назад')}<h2>${esc(title)}</h2></div>`
+}
+function contextTile(g){
+ if(g.product)return productTile(g.product);
+ return g.order?`<div class="qcard">${pic(g.order.photo)}<div class="qinfo"><small>Заказ № ${esc(g.order.id)}</small><b>${esc(g.order.title)}</b></div></div>`:''
+}
+function mainTopics(){
+ sheet(`<h2>Быстрые обращения</h2>${topicGrid()}${btn('direct',I('chat')+' Написать в поддержку','secondary')}${btn('attach',I('clip')+' Прикрепить файл или заказ','secondary')}`)
 }
 function chooseTopic(s,i){
- if(!s?.ready||s.rec||staff)return;
+ if(!s?.ready||s.rec||staff||!helpTree[i])return;
  if(i===0&&s.orders.length){
-   return sheet(`<h2>Вопрос по заказу</h2><p>Выберите заказ, чтобы прикрепить его к сообщению.</p>
-    ${s.orders.map(o=>btn('topic-order',pic(o.photo)+`<div class="grow"><b>${esc(o.title)}</b><small>№ ${esc(o.id)} · ${esc(o.status)}</small></div>`+I('right'),'pick',o.id)).join('')}
-    ${btn('topic-general','Написать без номера заказа','secondary',0)}`)
+  return sheet(topLine('Выберите заказ')+`<div class="results">${s.orders.map(o=>btn('topic-order',pic(o.photo)+`<div class="grow"><b>${esc(o.title)}</b><small>№ ${esc(o.id)} · ${esc(o.status)}</small></div>`+I('right'),'pick',o.id)).join('')}</div>`+
+    btn('topic-general','Без номера заказа','secondary',0))
  }
  if(i===1)return chooseProduct(s);
- draftTopic(s,i===5?'':topics[i][0],i===2||i===3?s.oid:'',[
-  'Укажите номер или задайте вопрос…','','Что хотите узнать об оплате?','Что хотите узнать о доставке?','Название или фото куклы…','Ваш вопрос…'
- ][i])
+ return subtopics(s,i,(i===2||i===3)?s.orders.find(o=>o.id===s.oid):null)
 }
+function productHelp(s,p){
+ if(!p||p.id==null)return;
+ return subtopics(s,1,null,{pid:String(p.id),name:p.name||'Товар',preview:p.image_url||p.images?.[0]||'',stock:p.in_stock,size:p.size})
+}
+function subtopics(s,i,order=null,product=null){
+ const g=s.guide={i,order,product};
+ showSub(g)
+}
+function showSub(g){
+ const {i,order,product}=g;
+ const menu=helpTree[i].map(([label],j)=>btn('sub',`<span>${esc(label)}</span>`+I('right'),'qrow',j)).join('');
+ sheet(topLine(topics[i][0],(product||order&&i===0)?'reselect':'topics')+contextTile(g)+
+ (menu?`<div class="qlist">${menu}</div>`:'')+
+ btn('custom',I('chat')+((order||product)?' Задать свой вопрос':' Написать в поддержку'),'secondary')+
+ (i===1&&!product?btn('custom-file',I('clip')+' Прикрепить своё фото','secondary'):''))
+}
+function answerHelp(g,j){
+ const {i,order:o,product:p}=g;
+ const [label,body]=helpTree[i][j];
+ g.j=j;
+ let text=body;
+ if(body==='status'||body==='eta'){
+  text=o?['Статус заказа — '+o.status+'.',o.eta?'Ожидаемая доставка — '+o.eta+'.':'Дата доставки пока не указана.'].join(' '):'Выберите заказ в «Моих заказах» или отправьте его номер в поддержку.'
+ }
+ if(body==='stock')text=p?.stock===false?'В каталоге сейчас нет в наличии. В карточке можно подписаться на поступление.':p?.stock===true?'В каталоге товар отмечен как доступный. Поддержка может уточнить наличие у продавца.':'Укажите название или приложите фото, чтобы мы проверили наличие.'
+ if(body==='size')text=p?.size?'В карточке указан размер '+p.size+'. Если нужно, поможем проверить вариант.':'Уточните, какой размер или вариант вас интересует.'
+ const dynamic={
+  'статус':o?'Статус заказа — '+o.status+'.':'Укажите номер заказа, чтобы проверить статус.',
+  'срок':o?.eta?'Ожидаемая доставка — '+o.eta+'.':'Дата доставки пока не указана.',
+  'размер':p?.size?'В карточке указан размер '+p.size+'.':'Уточните вариант товара в чате.',
+  'наличие':p?.stock===true?'В каталоге товар доступен. Наличие у продавца можно уточнить в чате.':p?.stock===false?'Сейчас нет в наличии. Подпишитесь на поступление в карточке.':'Пришлите фото или название товара для проверки.'
+ };
+ text=text.replace(/\{(статус|срок|размер|наличие)\}/g,(_,name)=>dynamic[name]);
+ const photo=helpTree[i][j][3]??((i===4&&j===0)||(i===0&&j===4)||(i===2&&j===3)||(i===5&&j===0));
+ sheet(topLine('Ответ DollieLand','qback')+contextTile(g)+
+ `<div class="qanswer"><b>${esc(label)}</b><p>${esc(text)}</p></div>`+
+ btn('prepare',I('chat')+' Обсудить с поддержкой','primary qprimary')+
+ (photo?btn('prepare-file',I('clip')+' Прикрепить '+(photo==='check'||photo===true&&i===2?'чек':'фото'),'secondary'):'')+
+ btn('close','Спасибо, всё понятно','secondary'))
+}
+function prepareQuestion(s,custom=false,file=false){
+ const g=s.guide;if(!g)return;
+ const {i,order,product,j}=g;
+ const title=product?'Вопрос о товаре «'+product.name+'»':topics[i][0];
+ s.product=product;
+ const prompt=custom?'':helpTree[i][j][2];
+ s.questionLabel=prompt||title;
+ draftTopic(s,prompt?[title,prompt].join('\n'):title,order?.id||'',prompt?'Добавьте детали…':'Напишите вопрос…',file);
+ if(file)Q('#upload').click()
+}
+
 async function chooseProduct(s){
- const k=sheet(`<h2>Вопрос о товаре</h2><input placeholder="Найти в каталоге" aria-label="Найти в каталоге" id="topic-search" type="search"><div class="results">Загрузка каталога…</div>${btn('topic-general','Написать без выбора товара','secondary',1)}`);
+ const k=sheet(`${topLine("Выберите товар")}<input placeholder="Найти в каталоге" aria-label="Найти в каталоге" id="topic-search" type="search"><div class="results">Загрузка каталога…</div>${btn('topic-general','Товара нет в каталоге','secondary',1)}`);
  const search=Q('#topic-search'),results=Q('.results');
  let items=Array.isArray(catalogCache)?catalogCache:[];
  if(!items.length){
-  try{const data=await apiFetch('/api/catalog',{}, {timeoutMs:10000,retries:0});items=Array.isArray(data?.products)?data.products:[]}
+  try{
+    await window.loadCatalog(false);
+    items=Array.isArray(catalogCache)?catalogCache:[];
+    if(!items.length&&!catalogLoadedOnce)throw new Error('catalog')
+  }
   catch{if(k===modal)results.textContent='Не удалось загрузить каталог. Можно написать название товара в сообщении.';return}
  }
  if(k!==modal||state!==s)return;
@@ -13561,6 +13821,15 @@ function controls(){
  const raw=Q('#msg').value.trim();
  if(s.lastButton!==undefined&&!s.file&&!s.oid&&!s.topic&&!s.lastLabel&&!s.rec&&s.lastButton===!!raw)return;
  const bar=Q('.attachbar'),o=s.orders.find(o=>o.id===s.oid);
+ const img=s.product?.preview||'';
+ let preview=Q('.qsmall',bar);
+ if(img){
+   if(!preview){preview=document.createElement('img');preview.className='qsmall';preview.alt='';bar.prepend(preview)}
+   if(preview.dataset.pid!==s.product.pid){
+    preview.dataset.pid=s.product.pid;preview.hidden=false;
+    const url=assetUrl(img);preview.onerror=()=>{if(preview.src!==url){preview.src=url;preview.onerror=()=>preview.hidden=true}else preview.hidden=true};preview.src=window.dlThumbUrl?.(url,160)||url
+   }
+ }else preview?.remove();
  const name=[s.topic,o?'Заказ № '+o.id:'',s.file?(s.voice?'Голосовое сообщение':s.file.name):''].filter(Boolean).join(' · ');
  if(bar.hidden!==!name)bar.hidden=!name;
  const text=Q('.grow',bar);if(text.textContent!==name)text.textContent=name;
@@ -13575,7 +13844,7 @@ function controls(){
 function put(t){
  closeSheet();const inp=Q('#msg');inp.value=t;focusField(inp);controls()
 }
-function ack(s,item,id){
+function ack(s,item,id,card){
  const el=item.el;
  s.pending.delete(item.key);
  // Сервер мог сохранить сообщение до обрыва связи. Повтор с тем же ключом возвращает его ID.
@@ -13583,6 +13852,10 @@ function ack(s,item,id){
   el.remove();
   if(item.url){URL.revokeObjectURL(item.url);s.urls.delete(item.key)}
   return
+ }
+ if(card&&Q('.qcard',el)){
+  const existing=Q('.qcard',el);
+  if(!card.thumb||!Q('img',existing)||existing.tagName!=='BUTTON'||!Q('img',existing).naturalWidth)existing.outerHTML=productTile(card,id)
  }
  s.confirmed.set(id,el);
  el.classList.remove('waiting','failed');el.dataset.id=String(id);
@@ -13608,7 +13881,7 @@ async function pump(s){
    try{
     const d=await api('send',item.form,s);
     if(s!==state)return;
-    ack(s,item,d.id)
+    ack(s,item,d.id,d.question)
    }catch(e){
     if(s!==state)return;
     failed(s,item,e.message)
@@ -13646,6 +13919,7 @@ function send(s){
  if(!text&&!s.oid&&!s.file)return;
  if(s.pending.size>=12)return toast('Дождитесь отправки предыдущих сообщений');
  const key=nonce(),ts=Math.floor(Date.now()/1000),form=new FormData();
+ if(s.product)form.append('question_pid',s.product.pid);
  form.append('nonce',key);form.append('text',text);form.append('order',s.oid||'');
  let kind=s.oid?'order':'text',url='';
  if(s.file){
@@ -13660,14 +13934,14 @@ function send(s){
   f.insertAdjacentHTML('beforeend',dateChip(ts));
   f.lastElementChild.classList.add('pending-day')
  }
- f.insertAdjacentHTML('beforeend',message({id:key,ts,staff:false,kind,text,order:s.orders.find(o=>o.id===s.oid),filename:s.file?.name,seconds:s.seconds}));
+ f.insertAdjacentHTML('beforeend',message({id:key,ts,staff:false,kind,text,question:s.product,order:s.orders.find(o=>o.id===s.oid),filename:s.file?.name,seconds:s.seconds}));
  const el=f.lastElementChild;
  el.dataset.local=key;el.classList.add('waiting');
  const mark=Q('.meta',el);mark.innerHTML=time(ts)+I('clock');
  const img=Q('[data-photo]',el);
  if(img){img.dataset.wait='1';img.src=url}
  s.pending.set(key,{key,form,ts,el,url});
- input.value='';input.placeholder='Сообщение…';s.topic='';s.oid='';s.file=null;s.voice=false;s.fileKey='';
+ input.value='';input.placeholder='Сообщение…';s.product=null;s.guide=null;s.topic='';s.oid='';s.file=null;s.voice=false;s.fileKey='';
  controls();s.bottom=true;settle(s,old,[el]);
  safe(()=>pump(s))
 }
@@ -13977,17 +14251,18 @@ async function click(el){
  case 'answer':return put(el.textContent);
  case 'smile':return sheet('<h2>Эмодзи</h2>'+Array.from('💗💖💕🌸🎁🧸🥰😍✨😊❤️🙏👍').filter(t=>t!=='️').map(t=>btn('emoji',t,'em')).join(''));
  case 'emoji':return put(Q('#msg').value+el.textContent);
- case 'topics':
-   if(s?.ready&&!s.rec)return sheet(`<h2>Быстрые обращения</h2>${topicGrid()}${btn('attach',I('clip')+' Прикрепить файл или заказ','secondary')}`);
-   return;
+ case 'topics':if(s?.ready&&!s.rec)return mainTopics();return;
+ case 'direct':closeSheet();return focusField(Q('#msg'));
  case 'topic':return chooseTopic(s,+key);
- case 'topic-order':return draftTopic(s,topics[0][0],key,'Ваш вопрос о заказе…');
- case 'topic-general':return draftTopic(s,topics[+key][0],'',+key?'Название товара и вопрос…':'Ваш вопрос о заказе…');
- case 'topic-product':{
-   const p=s.choices?.[+key];if(!p)return;
-   s.choices=null;
-   return draftTopic(s,'Вопрос о товаре «'+p.name+'»','','Ваш вопрос о товаре…')
- }
+ case 'topic-order':return subtopics(s,0,s.orders.find(o=>o.id===key));
+ case 'topic-general':return subtopics(s,+key);
+ case 'topic-product':return productHelp(s,s.choices?.[+key]);
+ case 'reselect':return chooseTopic(s,s.guide.i);
+ case 'qback':return showSub(s.guide);
+ case 'sub':return answerHelp(s.guide,+key);
+ case 'custom':case 'custom-file':return prepareQuestion(s,true,a==='custom-file');
+ case 'prepare':case 'prepare-file':return prepareQuestion(s,false,a==='prepare-file');
+
  case 'attach':case 'orders':
    if(!s.ready)return;
    return sheet(`<h2>Прикрепить к сообщению</h2>${a==='attach'?btn('upload',I('clip')+' Фото или PDF до 8 МБ','choice'):''}<div class="client" style="border:0;padding:0"><h3>Заказы</h3>${s.orders.map(orderRow).join('')||'<small>Нет заказов</small>'}</div>`);
@@ -13996,10 +14271,11 @@ async function click(el){
    if(!o)return;
    return sheet(`<h2>Заказ № ${esc(o.id)}</h2>${o.photo?pic(o.photo,'hero'):''}<h2>${esc(o.title)}</h2><div class="info">${I('box')}${esc(o.status)}</div><p>${esc(o.eta)}</p>${btn('linkorder','Обсудить в чате','primary',key)}`)
  }
- case 'linkorder':s.oid=key;closeSheet();Q('.admin')?.classList.remove('showcard');controls();return focusField(Q('#msg'));
+ case 'linkorder':if(s.product){s.product=null;s.topic='';s.guide=null}s.oid=key;closeSheet();Q('.admin')?.classList.remove('showcard');controls();return focusField(Q('#msg'));
  case 'upload':closeSheet();Q('#upload').click();return;
- case 'detach':s.topic='';if(!staff)Q('#msg').placeholder='Сообщение…';s.oid='';s.file=null;s.voice=false;s.fileKey='';return controls();
+ case 'detach':s.product=null;s.guide=null;s.topic='';if(!staff)Q('#msg').placeholder='Сообщение…';s.oid='';s.file=null;s.voice=false;s.fileKey='';return controls();
  case 'play':return play(s,el,key);
+ case 'card-photo':return viewCard(s,key);
  case 'photo':{
   const k=sheet('<p>Открываем фото…</p>'),url=await blob(s,key);
   if(k===modal)sheet(`<img src="${url}" alt="Фотография" style="width:100%;max-height:70vh">`);return
@@ -14024,6 +14300,17 @@ root.addEventListener('change',e=>{
  state.file=f;state.voice=false;state.fileKey=nonce();controls()
 });
 root.addEventListener('submit',e=>{e.preventDefault();if(e.target.matches('.composer')&&!state?.rec)send(state)});
+let lastNotice=0;
+function chatBadge(data){
+ showBadge(data.unread);
+ if(!data.unread||!data.notice)return;
+ const dot=document.getElementById('notif-dot');if(dot&&data.notice.id>Number(window.seenHelpAlert||0))dot.hidden=false;
+ if(data.notice.id>Math.max(lastNotice,Number(window.seenHelpAlert||0))){
+  lastNotice=data.notice.id;
+  if(currentOpenSheetId==='notifications')loadNotifications(true);
+  else if(!currentOpenSheetId&&!document.hidden)showToast(data.notice.title)
+ }
+}
 async function tick(){
  clearTimeout(timer);
  if(document.hidden||background||running)return;
@@ -14031,10 +14318,10 @@ async function tick(){
  try{
    if(staff&&Date.now()-listTime>5000)safe(inbox);
    if(state)await sync(state);
-   else if(!staff){const d=await api('badge');if(!state)showBadge(d.unread)}
+   else if(!staff){const d=await api('badge');if(!state)chatBadge(d)}
  } catch(e){} finally{
    running=false;
-   if(!document.hidden&&!background)timer=setTimeout(tick,state?3500:staff?6000:22000)
+   if(!document.hidden&&!background)timer=setTimeout(tick,state?3500:staff?6000:12000)
  }
 }
 function start(){
@@ -14049,7 +14336,7 @@ function start(){
    })
  }else if(params.get('support')==='1')select(String(userId));
  if(!staff&&!state)warmThread();
- if(!staff&&!state&&Number.isInteger(window.__dlChatCount))timer=setTimeout(tick,22000);else tick();
+ if(!staff&&!state&&Number.isInteger(window.__dlChatCount))timer=setTimeout(tick,12000);else tick();
  window.addEventListener('resize',fit);
  window.visualViewport?.addEventListener('resize',fit);
  window.visualViewport?.addEventListener('scroll',fit,{passive:true});
@@ -14069,6 +14356,12 @@ else{
  window.DLSupport={start,open(oid){
    if(!userId||!consentAccepted)return showToast('Сначала войдите в приложение');
    start();select(String(userId),oid);tick()
+ },preload:warmThread,product(id){
+   const item=catalogDetailCache.get(String(id))?.product||catalogCache.find(p=>String(p.id)===String(id));
+   if(!item)return showToast('Откройте карточку товара ещё раз');
+   this.open();
+   if(state?.ready)productHelp(state,item);
+   else if(state)state.openProduct=item
  },back,active:()=>!host.hidden};
  if(window.__supportReady)start()
 }
