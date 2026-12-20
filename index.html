@@ -12841,7 +12841,7 @@ button:disabled{opacity:.55;cursor:default}.primary{flex-shrink:0}.voicebox{back
  .phone .welcome,.down-btn{animation:dl-appear .19s ease-out}
  @keyframes dl-sheet{from{transform:translateY(45px);opacity:.2}}
  @keyframes dl-appear{from{opacity:0}}
- .phone .sheetdim.kb{animation:dl-appear .34s ease-out}.phone .sheetdim.kb .sheet{animation:dl-appear .34s ease-out}
+ .phone .sheetdim.kb,.phone .sheetdim.kb .sheet{animation:none}.phone .sheetdim.kb{opacity:0;pointer-events:none}.phone .sheetdim.kb.go{opacity:1;pointer-events:auto;transition:opacity .3s ease-out}
  .sheetdim{transition:none}.sheet{will-change:transform,opacity;backface-visibility:hidden}
  img.fade{opacity:0;transition:opacity .25s ease}img.fade.in{opacity:1}
  .composer .mic:not(.held .mic){transition:transform .19s cubic-bezier(.21,.89,.34,1)}
@@ -13127,6 +13127,7 @@ function sheet(html){
  const swapping=!!Q('.sheetdim'),kb=/^(INPUT|TEXTAREA)$/.test(root.activeElement?.tagName||'');
  root.activeElement?.blur();closeSheet();settleViewport();
  Q('article').insertAdjacentHTML('beforeend',`<div class="sheetdim${swapping?' swap':''}${kb?' kb':''}"><section class="sheet" role="dialog" aria-modal="true"><div class="handle"></div>${btn('close',I('close'),'close','','Закрыть')}${html}</section></div>`);
+ if(kb){const d=Q('.sheetdim'),m=modal,t0=Date.now(),go=()=>{if(m!==modal||!d.isConnected)return;if(state?.height&&state.restHeight-state.height>92&&Date.now()-t0<600)return setTimeout(go,60);requestAnimationFrame(()=>d.classList.add('go'))};setTimeout(go,220)}
  return modal
 }
 function showBadge(n){
@@ -13259,7 +13260,7 @@ function updateChatSize(){
  phone.classList.toggle('small',h<560||(typing&&h<740));
  phone.classList.toggle('tiny',h<433);
  if(state.bottom&&(state.last||state.pending.size))end();
- if(rail&&sameWidth&&oldTop!=null&&!Q('.sheetdim')&&!state.rec&&state.bottom&&
+ if(rail&&sameWidth&&oldTop!=null&&!Q('.sheetdim:not(.kb)')&&!state.rec&&state.bottom&&
     (Math.abs(shift)>85||moving||changedMode)){
    const from=oldTop-dock.getBoundingClientRect().top;
    if(Math.abs(from)<=1)return;
