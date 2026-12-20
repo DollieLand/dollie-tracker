@@ -1,5 +1,5 @@
 // Кешируем только оболочку этого приложения. Данные пользователей сюда не попадают.
-const VERSION = 'dl-v9.4';
+const VERSION = 'dl-v9.6';
 const scope = self.registration.scope;
 const key = path => new URL(path, scope).href;
 const page = key('./index.html');
@@ -19,23 +19,30 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     const names = await caches.keys();
-    await Promise.all(names.filter(name => /^dl-v(?:[1-9]|8\.1|9\.[123])$/.test(name)).map(name => caches.delete(name)));
+    await Promise.all(names.filter(name => /^dl-v(?:[1-9]|8\.1|9\.[12345])$/.test(name)).map(name => caches.delete(name)));
     await self.clients.claim();
   })());
 });
 
-async function loadShell(request, cacheKey) {
-  let response;
-  try {
-    response = await fetch(request, { cache: 'no-cache' });
-    if (response.ok && !response.redirected) {
-      const copy = response.clone();
-      try { await (await caches.open(VERSION)).put(cacheKey, copy); } catch (_) {}
-    }
-    if (response.status < 500) return response;
-  } catch (_) {}
-  const cached = await caches.match(cacheKey, { cacheName: VERSION }).catch(() => null);
-  return cached || response || new Response('Нет сети. Повторите попытку.', { status: 503 });
+// Cache only public shell files. For navigations serve the installed version immediately.
+function shell(event,cacheKey,refresh){
+  const cached=caches.match(cacheKey,{cacheName:VERSION}).catch(()=>null);
+  const network=async()=>{
+    try{
+      const res=await fetch(cacheKey,{cache:'no-cache'});
+      if(res.ok&&!res.redirected){
+        const copy=res.clone();
+        try{await (await caches.open(VERSION)).put(cacheKey,copy)}catch{}
+      }
+      if(res.status<500)return res
+    }catch{}
+    return await cached || new Response('Нет сети. Повторите попытку.',{status:503})
+  };
+  if(refresh){
+    const fresh=network();
+    event.waitUntil(fresh.then(()=>{}));
+    event.respondWith(cached.then(hit=>hit||fresh));
+  }else event.respondWith(cached.then(hit=>hit||network()))
 }
 
 self.addEventListener('fetch', event => {
@@ -45,8 +52,8 @@ self.addEventListener('fetch', event => {
   if (url.origin !== self.location.origin) return;
   const path = url.origin + url.pathname;
   if (req.mode === 'navigate' && (path === key('./') || path === page)) {
-    event.respondWith(loadShell(req, page));
+    shell(event,page,true);
   } else if (assets.includes(url.href)) {
-    event.respondWith(loadShell(req, url.href));
+    shell(event,url.href,false);
   }
 });
