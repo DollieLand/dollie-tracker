@@ -2062,7 +2062,7 @@ try {
   </div>
   <div class="preloader-text">Открываем DollieLand…</div>
   <button type="button" id="boot-retry" hidden>Попробовать снова</button>
-  <small class="build-number">DollieLand · v10.0</small>
+  <small class="build-number">DollieLand · v10.1</small>
 </div>
 
 <div class="consent-gate" id="consent-gate" role="dialog" aria-modal="true" aria-label="Согласие с условиями использования">
@@ -13066,7 +13066,7 @@ button:disabled{opacity:.55;cursor:default}.primary{flex-shrink:0}.voicebox{back
 .phone.chat-bg{max-height:none}
 .phone .photo-stage{margin-top:34px}
 
-/* The support prompt lives after the log, independently of message pagination. */
+/* Quick replies in the message log. */
 .phone .topic-note{position:relative;flex:none;margin:0 9px 7px;min-width:0;--fold:0}
 .phone .topic-note .note-body{background:#fff;border:1px solid #f6e5ec;border-radius:20px 20px 20px 6px;padding:calc(10px - 5px * var(--fold));box-shadow:0 2px 6px #86446108}
 .phone .topic-note .note-title{display:flex;align-items:center;justify-content:space-between;font-size:14px;color:#422231;line-height:1.2;padding:0 3px 6px}
@@ -13130,6 +13130,19 @@ button:disabled{opacity:.55;cursor:default}.primary{flex-shrink:0}.voicebox{back
 .phone .service-card .rated{padding:0 0 5px}
 .phone .service-card .rated .rating-stars{gap:1px;margin:0}
 @media(max-width:350px){.phone .service-cap{padding:10px;gap:8px}.phone .service-cap strong{font-size:17px}.phone .service-copy{padding:10px 12px}.phone .service-card svg.service-seal{width:42px;height:42px}}
+
+
+.phone .flow .topic-note{align-self:flex-start;margin:0 0 4px;max-width:100%;width:min(100%,360px);flex:none}
+.phone .flow .topic-note .note-body{width:100%;padding:12px 12px 7px;border-radius:19px 19px 19px 6px;box-shadow:0 1px 3px #8e3b5f0d}
+.phone .topic-note .note-author{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:#b32860;margin:0 2px 5px}
+.phone .topic-note .note-author svg{width:15px;height:15px;fill:#ffdce9}
+.phone .flow .topic-note .note-title{font-size:16px;padding:0 2px 9px}
+.phone .flow .topic-note .topic-grid{overflow:visible;max-height:none;gap:6px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.phone .flow .topic-note .topic-btn{padding:7px;gap:6px;min-height:43px;letter-spacing:-.08px;font-size:13px}
+.phone .topic-note .note-body time{display:block;text-align:right;font-size:11px;color:#9e8191;margin:4px 2px 0}
+.phone .case-timeout .service-cap strong{font-size:17px;line-height:1.15}
+.phone .case-timeout .service-cap small{margin-bottom:3px}
+@media(max-width:349px){.phone .flow .topic-note .topic-btn{font-size:12px;padding:5px}.phone .flow .topic-note .note-title{font-size:14px}}
 
 </style></template><script>
 (()=>{
@@ -13434,8 +13447,7 @@ function updateChatSize(now=performance.now()){
  phone.classList.toggle('typing',cut>92);
  phone.classList.toggle('small',short);
  phone.classList.toggle('tiny',s.restHeight<433);
- const note=Q('.topic-note',phone);
- if(note)note.style.setProperty('--fold',Math.min(1,Math.max(0,(560-next)/170)).toFixed(3));
+
  const welcome=Q('.welcome',phone);
  if(welcome)welcome.style.setProperty('--compact',Math.min(1,cut/Math.min(264,Math.max(120,s.restHeight-565))).toFixed(3));
  const bar=Q('.composer',phone);
@@ -13487,7 +13499,7 @@ root.addEventListener('touchstart',e=>{touchY=e.touches[0]?.clientY||0},{passive
 root.addEventListener('touchmove',e=>{
  if(!iosTouch||e.touches.length!==1||!e.cancelable||e.target.closest('input,textarea'))return;
  const y=e.touches[0].clientY,dy=y-touchY;touchY=y;
- const box=e.target.closest('.thread,.results,.sheet,.topic-note .topic-grid');
+ const box=e.target.closest('.thread,.results,.sheet');
  if(!box||box.scrollHeight<=box.clientHeight+1||(dy>0&&box.scrollTop<=0)||
     (dy<0&&box.scrollTop+box.clientHeight>=box.scrollHeight-1))e.preventDefault()
 },{passive:false});
@@ -13533,12 +13545,16 @@ function settle(s,old,added){
  end();
  if(!s.ready||reduced.matches||!added.length)return;
  const dy=old?.anchor.isConnected?old.top-old.anchor.getBoundingClientRect().top:0;
- const shift=Math.min(Math.max(0,dy),t.clientHeight*.65,156);
- const duration=shift>85?335:295;
+ const hasPrompt=added.some(el=>el.classList.contains('topic-note'));
+ const shift=Math.min(Math.max(0,dy),t.clientHeight*(hasPrompt ? .93 : .65),hasPrompt?510:156);
+ const duration=hasPrompt?415:(shift>85?335:295);
  if(shift>.5){
-   f._slide=motion(f,[{transform:'translate3d(0,'+shift+'px,0)'},{transform:'translate3d(0,0,0)'}],duration);
+   f._slide=motion(f,[{transform:'translate3d(0,'+shift+'px,0)'},{transform:'translate3d(0,0,0)'}],duration,hasPrompt?'cubic-bezier(.31,.29,.22,1)':undefined);
  }
  for(const el of added.slice(-5)){
+  if(hasPrompt){
+    motion(el,[{opacity:.55},{opacity:1}],220,'ease-out');continue
+  }
   const mine=el.classList.contains('out');
   const dx=mine?-7:4, y=shift>12?0:20;
   motion(el,[
@@ -13607,6 +13623,10 @@ function batch(s,d,older=false){
      f.insertBefore(frag,Q('[data-local]',f))
    }
    if((older||!s.ready)&&d.more)f.insertAdjacentHTML('afterbegin',btn('earlier','Загрузить предыдущие','link earlier'));
+   if(!older){
+     const note=syncTopicNote(s);
+     if(note)added.push(note)
+   }
    observePhotos(s,t);
    if(older)t.scrollTop+=t.scrollHeight-h;
    else if(added.length||!s.ready)settle(s,old,added)
@@ -13769,9 +13789,9 @@ function serviceCard(m){
  const done=m.kind==='resolved',info=m.case_info;
  const title=info?.title||m.text.replace(/^Вопрос закрыт · /,'');
  const subtitle=info?'Обращение № '+info.id:'Поддержка DollieLand';
- const body=done?'Спасибо, что обратились в DollieLand! Если понадобится помощь, напишите нам снова.':m.text;
- return `<div class="service-card ${done?'case-result':'case-claimed'}" data-id="${m.id}">
-  <div class="service-cap">${serviceSeal(done)}<div><small>${subtitle}</small><strong>${done?'Вопрос закрыт':'Вопрос в работе'}</strong></div><time>${time(m.ts)}</time></div>
+ const body=m.auto_closed?m.text:done?'Спасибо, что обратились в DollieLand! Если понадобится помощь, напишите нам снова.':m.text;
+ return `<div class="service-card ${m.auto_closed?'case-timeout ':''}${done?'case-result':'case-claimed'}" data-id="${m.id}">
+  <div class="service-cap">${serviceSeal(done)}<div><small>${subtitle}</small><strong>${m.auto_closed?'Вопрос закрыт автоматически':done?'Вопрос закрыт':'Вопрос в работе'}</strong></div><time>${time(m.ts)}</time></div>
   <div class="service-copy"><div class="service-topic">${esc(title)}</div><p>${esc(body)}</p>${done?'':'<div class="service-by">Поддержка DollieLand '+I('heart')+'</div>'}</div>
   ${done?'<div class="rate-prompt">'+ratePrompt(m)+'</div>':''}</div>`
 }
@@ -13914,7 +13934,7 @@ async function sync(s){
   batch(s,d);
   for(const entry of d.rating_updates||[])applyRating(s,entry);
   if(previous&&d.more&&s.last>previous)s.again=true;
-  syncTopicNote(s);s.ready=true;
+  s.ready=true;
   if(initial&&s.openProduct){productHelp(s,s.openProduct);s.openProduct=null}
   else if(initial&&s.oid)subtopics(s,0,s.orders.find(o=>o.id===s.oid));
   if(initial&&!d.items.length)motion(Q('.welcome',t),[{opacity:.6,transform:'translate3d(0,6px,0)'},{opacity:1,transform:'none'}],150);
@@ -13956,38 +13976,38 @@ function useGuide(data){
  helpTree=tree.map(t=>t.questions);
  const old=Q('.welcome .topic-grid');
  if(old)old.outerHTML=topicGrid();
- if(Q('.topic-note'))showTopicNote(true)
+ if(Q('.topic-note'))syncTopicNote(state,true)
 }
 function topicGrid(){
  return `<div class="topic-grid">${topics.map(([title,path],i)=>hiddenTopics.has(i)?'':btn('topic',`<span class="topic-icon"><svg viewBox="0 0 32 32" aria-hidden="true">${path}</svg></span><span>${esc(title)}</span>`,'topic-btn',i)).join('')}</div>`
 }
 function hideTopicNote(){
- const note=Q('.topic-note');
- if(!note)return;
- const jump=Q('.down-btn',note);
- if(jump)Q('.rail').append(jump);
- note.remove()
+ Q('.flow .topic-note')?.remove()
 }
-function syncTopicNote(s){
- if(s.showTopics&&!s.pending.size&&!s.confirmed.size&&s.last&&!s.oid&&!s.topic&&!s.customCase)showTopicNote();
- else hideTopicNote()
-}
-function showTopicNote(refresh=false){
- const thread=Q('.phone .thread');
- if(!thread||staff)return;
- let note=Q('.topic-note');
- if(note&&!refresh)return;
- if(!note){
-   note=document.createElement('section');
-   note.className='topic-note';note.setAttribute('aria-label','Быстрые обращения');
-   thread.after(note);state.full=0;fit();
-   const jump=Q('.down-btn');
-   if(jump)note.append(jump)
+// A separate item in the message stream. Reserve its space before measuring
+// the incoming batch so the close card and prompt slide in together.
+function syncTopicNote(s,refresh=false){
+ const flow=Q('.phone .flow');
+ if(!flow||staff||state!==s)return;
+ const m=s.messages.get(s.last);
+ if(!s.showTopics||m?.kind!=='resolved'||s.pending.size||s.confirmed.size||s.oid||s.topic||s.customCase){
+   hideTopicNote();return
  }
- const html=`<div class="note-body"><div class="note-title"><strong>Чем ещё помочь?</strong>${btn('new-question','Свой вопрос '+I('right'),'note-free')}</div>${topicGrid()}</div>`;
- const body=Q('.note-body',note);
- if(body)body.outerHTML=html;else note.insertAdjacentHTML('afterbegin',html);
- if(state?.ready&&!refresh)motion(note,[{opacity:.5,transform:'translateY(7px)'},{opacity:1,transform:'none'}],170)
+ let note=Q('.topic-note',flow);
+ if(note&&note.dataset.after===String(m.id)&&!refresh)return;
+ const card=Q('.case-result[data-id="'+m.id+'"]',flow);
+ if(!card)return;
+ if(note&&note.previousElementSibling!==card){note.remove();note=null}
+ if(!note){
+   note=document.createElement('article');
+   note.className='topic-note';note.dataset.after=String(m.id);
+   note.setAttribute('aria-label','Быстрые обращения от поддержки DollieLand');
+   card.after(note)
+ }
+ note.innerHTML=`<div class="note-body"><div class="note-author">${I('heart')} Поддержка DollieLand</div>
+   <div class="note-title"><strong>Чем ещё помочь?</strong>${btn('new-question','Свой вопрос '+I('right'),'note-free')}</div>
+   ${topicGrid()}<time>${time(m.ts)}</time></div>`;
+ return note
 }
 function welcome(){
  return `<div class="empty welcome"><div class="welcome-logo">${logo}<svg viewBox="0 0 128 72" aria-hidden="true"><path d="M16 17q1 7 8 8-7 1-8 8-1-7-8-8 7-1 8-8M109 37q1 9 10 10-9 1-10 10-1-9-10-10 9-1 10-10M118 24q.5 4 5 5-4.5.5-5 5-.5-4.5-5-5 4.5-1 5-5M21 45q.5 4 4 4-3.5.5-4 4-.5-3.5-4-4 3.5 0 4-4"/></svg></div>
